@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	internetdata "github.com/internetdata/sdk-go/v3"
-	"github.com/internetdata/sdk-go/v3/internal/held"
 )
 
 // BlockCondition is what makes a request worth blocking, written in the shape
@@ -81,23 +80,12 @@ type anyOf []any
 // therefore be blocked.
 func Matches(conditions Conditions, result *internetdata.Result) bool {
 	value := reflect.ValueOf(result).Elem()
-	unserved := unservedBy(result)
 	for _, one := range conditions {
-		if matchesStruct(one, value, "", unserved) {
+		if matchesStruct(one, value, "") {
 			return true
 		}
 	}
 	return false
-}
-
-// The wire paths the answer left out although the member's Go type is not
-// optional (is_bot or company in the basics), which are absent whatever the value reads.
-func unservedBy(result *internetdata.Result) map[string]bool {
-	paths := map[string]bool{}
-	for _, path := range held.Unserved(result) {
-		paths[path] = true
-	}
-	return paths
 }
 
 // MissingMembers names the members a condition asks about that this answer did
@@ -111,9 +99,6 @@ func unservedBy(result *internetdata.Result) map[string]bool {
 // populated object carries every member the plan includes, so a member missing
 // there is one.
 //
-// A member the answer left out is absent whatever its Go type reads: is_bot and
-// the seven service flags, asn.type, company and abuse keep a bool, a string and
-// two structs, and read false, empty and with every member empty in the basics.
 // A term inside company or abuse over an answer without that object reports the
 // object's name (company), never matches and never panics.
 //
@@ -125,11 +110,10 @@ func MissingMembers(conditions Conditions, result *internetdata.Result) []string
 		return nil
 	}
 	value := reflect.ValueOf(result).Elem()
-	unserved := unservedBy(result)
 	seen := map[string]bool{}
 	var missing []string
 	for _, one := range conditions {
-		collectMissing(one, value, "", unserved, seen, &missing)
+		collectMissing(one, value, "", seen, &missing)
 	}
 	return missing
 }
@@ -184,7 +168,7 @@ func ConstraintCount(condition any) int {
 	}
 }
 
-func collectMissing(condition BlockCondition, value reflect.Value, prefix string, unserved, seen map[string]bool,
+func collectMissing(condition BlockCondition, value reflect.Value, prefix string, seen map[string]bool,
 	missing *[]string) {
 	for member, want := range condition {
 		if ConstraintCount(want) == 0 {
@@ -192,7 +176,7 @@ func collectMissing(condition BlockCondition, value reflect.Value, prefix string
 		}
 		path := prefix + member
 		field, ok := fieldFor(value, member)
-		if !ok || isAbsent(field) || unserved[path] {
+		if !ok || isAbsent(field) {
 			if !seen[path] {
 				seen[path] = true
 				*missing = append(*missing, path)
@@ -202,18 +186,18 @@ func collectMissing(condition BlockCondition, value reflect.Value, prefix string
 		nested, isObject := want.(BlockCondition)
 		got := deref(field)
 		if isObject && got.Kind() == reflect.Struct && !isEmptyObject(got) {
-			collectMissing(nested, got, path+".", unserved, seen, missing)
+			collectMissing(nested, got, path+".", seen, missing)
 		}
 	}
 }
 
-func matchesStruct(condition BlockCondition, value reflect.Value, prefix string, unserved map[string]bool) bool {
+func matchesStruct(condition BlockCondition, value reflect.Value, prefix string) bool {
 	for member, want := range condition {
 		if ConstraintCount(want) == 0 {
 			continue
 		}
 		field, ok := fieldFor(value, member)
-		if !ok || unserved[prefix+member] || !matchesValue(want, deref(field), prefix+member+".", unserved) {
+		if !ok || !matchesValue(want, deref(field), prefix+member+".") {
 			return false
 		}
 	}
@@ -224,15 +208,15 @@ func matchesStruct(condition BlockCondition, value reflect.Value, prefix string,
 // nil pointer yields one. Every branch below must therefore reject a value
 // whose Kind does not match, which is what makes "not in your plan" fail a
 // match rather than pass it. A new branch that skips that check would silently
-// let an unserved member block a request.
+// let an absent member block a request.
 //
 // A member the answer holds as a list (web's rows, pubproxy.protocols) matches
 // when any one element does, so an object term must hold within one element.
 // Through v2.16.2 the term was compared with the list itself and never matched.
-func matchesValue(want any, got reflect.Value, prefix string, unserved map[string]bool) bool {
+func matchesValue(want any, got reflect.Value, prefix string) bool {
 	if got.Kind() == reflect.Slice {
 		for i := range got.Len() {
-			if matchesValue(want, deref(got.Index(i)), prefix, unserved) {
+			if matchesValue(want, deref(got.Index(i)), prefix) {
 				return true
 			}
 		}
@@ -241,7 +225,7 @@ func matchesValue(want any, got reflect.Value, prefix string, unserved map[strin
 	switch w := want.(type) {
 	case anyOf:
 		for _, entry := range w {
-			if matchesValue(entry, got, prefix, unserved) {
+			if matchesValue(entry, got, prefix) {
 				return true
 			}
 		}
@@ -252,7 +236,7 @@ func matchesValue(want any, got reflect.Value, prefix string, unserved map[strin
 		if got.Kind() != reflect.Struct {
 			return false
 		}
-		return matchesStruct(w, got, prefix, unserved)
+		return matchesStruct(w, got, prefix)
 	case string:
 		// Providers are lowercase slugs and countries uppercase codes on the
 		// wire, and a caller should not have to know which, so a string

@@ -2,7 +2,6 @@ package internetdata
 
 import (
 	"github.com/internetdata/sdk-go/v3/internal/api"
-	"github.com/internetdata/sdk-go/v3/internal/held"
 )
 
 // The wire shapes a lookup answers with, re-exported so a consumer never has to
@@ -77,45 +76,24 @@ const (
 
 // Result is what a lookup answers.
 //
-// A pointer member is one your plan does not include. It never means "we could
+// A pointer member is one this answer does not carry: your plan does not include
+// it, or a free key's day of full answers is spent. It never means "we could
 // not check", so nil and false are genuinely different answers: nil is "not in
-// your plan", false is "checked, and no". BoolValue collapses the two for
+// this answer", false is "checked, and no". BoolValue collapses the two for
 // callers who only want to know whether an address is flagged. The same holds
 // inside a shared object, so Location.City is nil in the basics, the answer a
-// lookup without a key gets.
+// lookup without a key gets. The eight service flags, Asn.Type, Company and
+// Abuse are pointers too, nil in the basics.
 //
 // A detail object that is present but empty means the flag above it is false. A
 // populated one always carries every one of its keys, empty values included.
 // IsBogon is true for a private or reserved address, which the client answers
 // itself.
-//
-// IsBot, IsCarrier, IsSatellite, IsSSH, IsSMTP, IsWeb, IsDNSResolver and
-// IsBittorrent, on a paid plan or a free key's full answers, and Asn.Type with
-// them, keep the non-optional types they had until the next major: in the
-// basics they read false, and "" for the type, which is absent as well, though
-// never nil. Company and Abuse, a free key's full answers' or a paid plan's too,
-// keep their struct types the same way: in the basics each reads as the struct
-// with every member empty, so Company.Name is "". The middleware package reads
-// all of them as absent.
 type Result struct {
 	// The answer as it was served, with the wire's own optionality intact. Its
 	// fields are promoted, so r.IsTor and r.Location read straight off the
 	// Result.
 	LookupResponse
-
-	// The wire paths of the members the answer left out that LookupResponse
-	// cannot show as nil, which the middleware package reads through held. A
-	// Result built by hand has none, so all of them read as served.
-	unserved []string
-}
-
-func init() {
-	held.Unserved = func(result any) []string {
-		if r, ok := result.(*Result); ok && r != nil {
-			return r.unserved
-		}
-		return nil
-	}
 }
 
 // BoolValue returns the value of the bool pointer passed in, or false if the

@@ -218,14 +218,18 @@ func TestBogonIsAnsweredLocallyInTheFullPaidShape(t *testing.T) {
 	}
 }
 
-// Every lookup case, each served once: a present member reads as served, an
-// absent one is nil and never false or zero, a paid member inside a shared
-// object included, and a detail object served as `{}` is present and empty.
+// Every lookup case, served `repeat` times (once when it names none): a present
+// member reads as served, an absent one is nil and never false or zero, a paid
+// member inside a shared object included, and a detail object served as `{}` is
+// present and empty. A case whose answer is capped raises quota_exceeded on
+// every call, and its members are read off the error's result: a suite that
+// ignored `raises` would pass here without one.
 func TestALookupKeepsAbsentApartFromFalseOnEveryPlan(t *testing.T) {
 	for _, c := range corpus(t).Lookup {
 		t.Run(c.Name, func(t *testing.T) {
 			var route string
 			var do func(*Client) (any, error)
+			var resultOf func(error) (any, bool)
 			switch c.Call {
 			case "lookup":
 				var ip string
@@ -240,6 +244,13 @@ func TestALookupKeepsAbsentApartFromFalseOnEveryPlan(t *testing.T) {
 					}
 					return r.LookupResponse, nil
 				}
+				resultOf = func(err error) (any, bool) {
+					result, ok := cappedResultOf[Result](err)
+					if !ok {
+						return nil, false
+					}
+					return result.(*Result).LookupResponse, true
+				}
 			case "lookupAsn":
 				var asn uint32
 				if err := json.Unmarshal(c.Target, &asn); err != nil {
@@ -249,6 +260,7 @@ func TestALookupKeepsAbsentApartFromFalseOnEveryPlan(t *testing.T) {
 				do = func(client *Client) (any, error) {
 					return client.LookupASN(t.Context(), asn)
 				}
+				resultOf = cappedResultOf[AsnLookupResponse]
 			case "lookupDomain":
 				var domain string
 				if err := json.Unmarshal(c.Target, &domain); err != nil {
@@ -258,44 +270,103 @@ func TestALookupKeepsAbsentApartFromFalseOnEveryPlan(t *testing.T) {
 				do = func(client *Client) (any, error) {
 					return client.LookupDomain(t.Context(), domain)
 				}
+				resultOf = cappedResultOf[DomainLookupResponse]
 			default:
 				t.Fatalf("the corpus names a call %q nothing here makes", c.Call)
 			}
+			var served struct {
+				CapReached bool `json:"cap_reached"`
+			}
+			if err := json.Unmarshal(c.Body, &served); err != nil {
+				t.Fatalf("body: %v", err)
+			}
+			if served.CapReached != (c.Expect.Raises != nil) {
+				t.Fatalf("the answer's cap_reached is %v, so the case must raise: %v", served.CapReached, c.Expect.Raises)
+			}
 			stub := newStub(map[string]stubRoute{route: {status: c.Status, body: c.Body}})
+			client := newTestClient(t, stub)
 
-			got, err := do(newTestClient(t, stub))
-			if err != nil {
-				t.Fatalf("%s: %v", c.Call, err)
-			}
-			answer := reflect.Indirect(reflect.ValueOf(got))
-			for name, want := range c.Expect.Present {
-				assertMember(t, answer, name, want)
-			}
-			for _, name := range c.Expect.Objects {
-				if !present(wireField(t, answer, name)) {
-					t.Errorf("%s must be present", name)
+			for range max(c.Repeat, 1) {
+				got, err := do(client)
+				expect := c.Expect.corpusAnswer
+				if c.Expect.Raises == nil {
+					if err != nil {
+						t.Fatalf("%s: %v", c.Call, err)
+					}
+				} else {
+					assertRaises(t, err, *c.Expect.Raises)
+					if c.Expect.Result == nil {
+						t.Fatal("a case that raises names the result its error carries")
+					}
+					var ok bool
+					if got, ok = resultOf(err); !ok {
+						t.Fatalf("%s raised %v, which carries no result of the call's own type", c.Call, err)
+					}
+					expect = *c.Expect.Result
 				}
+				assertAnswer(t, reflect.Indirect(reflect.ValueOf(got)), expect)
 			}
-			for _, name := range c.Expect.Empty {
-				assertEmpty(t, answer, name)
+			want := 1
+			if c.Expect.HTTPRequests != nil {
+				want = *c.Expect.HTTPRequests
 			}
-			for _, name := range c.Expect.Absent {
-				assertAbsent(t, answer, name)
-			}
-			for object, names := range c.Expect.AbsentIn {
-				inner := wireField(t, answer, object)
-				if !present(inner) {
-					t.Errorf("%s must be present", object)
-					continue
-				}
-				for _, name := range names {
-					assertAbsent(t, reflect.Indirect(inner), object+"."+name)
-				}
-			}
-			if stub.count() != 1 {
-				t.Errorf("issued %d request(s), want 1", stub.count())
+			if stub.count() != want {
+				t.Errorf("issued %d request(s), want %d", stub.count(), want)
 			}
 		})
+	}
+}
+
+// The answer a capped call's error carries, as the call's own type.
+func cappedResultOf[T any](err error) (any, bool) {
+	var capped *CappedError[T]
+	if !errors.As(err, &capped) || capped.Result == nil {
+		return nil, false
+	}
+	return capped.Result, true
+}
+
+// Holds an error to the corpus's `raises`: the SDK's own kind, whether it
+// retries, the status and the exact message.
+func assertRaises(t *testing.T, err error, want corpusRaises) {
+	t.Helper()
+	var apiErr *Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("got %v, want an error of kind %s", err, want.Kind)
+	}
+	if string(apiErr.Kind) != want.Kind || apiErr.Retryable() != want.Retryable ||
+		apiErr.StatusCode != want.Status || apiErr.Message != want.Message {
+		t.Errorf("raised %s retryable %v status %d %q, want %+v",
+			apiErr.Kind, apiErr.Retryable(), apiErr.StatusCode, apiErr.Message, want)
+	}
+}
+
+// Holds an answer to what the corpus says it carries.
+func assertAnswer(t *testing.T, answer reflect.Value, expect corpusAnswer) {
+	t.Helper()
+	for name, want := range expect.Present {
+		assertMember(t, answer, name, want)
+	}
+	for _, name := range expect.Objects {
+		if !present(wireField(t, answer, name)) {
+			t.Errorf("%s must be present", name)
+		}
+	}
+	for _, name := range expect.Empty {
+		assertEmpty(t, answer, name)
+	}
+	for _, name := range expect.Absent {
+		assertAbsent(t, answer, name)
+	}
+	for object, names := range expect.AbsentIn {
+		inner := wireField(t, answer, object)
+		if !present(inner) {
+			t.Errorf("%s must be present", object)
+			continue
+		}
+		for _, name := range names {
+			assertAbsent(t, reflect.Indirect(inner), object+"."+name)
+		}
 	}
 }
 
@@ -520,6 +591,59 @@ func TestACacheHitIssuesNoSecondRequest(t *testing.T) {
 	}
 }
 
+// A capped entry is its own quota_exceeded, carrying its answer, and the batch
+// returns with every other entry answered. The second batch of a repeated case
+// is served from the cache, and each hit raises again.
+func TestACappedBatchEntryRaisesAndTheBatchReturns(t *testing.T) {
+	for _, name := range []string{
+		"a-capped-entry-raises-and-the-batch-returns", "a-capped-entry-cache-hit-raises-again",
+	} {
+		c := batchCase(t, name)
+		for how, opts := range map[string][]Option{"cached": nil, "uncached": {WithoutCache()}} {
+			t.Run(name+"/"+how, func(t *testing.T) {
+				routes := okRoutes(c.Input...)
+				for ip, body := range c.Serve {
+					routes[ip] = stubRoute{body: body}
+				}
+				stub := newStub(routes)
+				client := newTestClient(t, stub, opts...)
+
+				for range max(c.Repeat, 1) {
+					got, err := client.LookupBatch(t.Context(), c.Input)
+					if err != nil {
+						t.Fatalf("LookupBatch: %v", err)
+					}
+					assertKeys(t, got, c.Expect.Keys)
+					for _, ip := range c.Input {
+						if want, raises := c.Expect.ErrorRaises[ip]; raises {
+							assertRaises(t, got[ip].Err, want)
+							if got[ip].Result != nil {
+								t.Errorf("%s: a capped entry hands back its answer as one: %+v", ip, got[ip].Result)
+							}
+							capped, ok := cappedResultOf[Result](got[ip].Err)
+							if !ok {
+								t.Fatalf("%s: %v carries no result", ip, got[ip].Err)
+							}
+							assertAnswer(t, reflect.ValueOf(capped).Elem().Field(0), c.Expect.ErrorResults[ip])
+							continue
+						}
+						if answer := got[ip]; answer.Err != nil || answer.Result == nil || answer.Result.IP != ip {
+							t.Errorf("%s: %+v, want a served answer for itself", ip, answer)
+						}
+					}
+				}
+				want := *c.Expect.HTTPRequests
+				if how == "uncached" {
+					want = max(c.Repeat, 1)
+				}
+				if stub.count() != want {
+					t.Errorf("issued %d request(s), want %d", stub.count(), want)
+				}
+			})
+		}
+	}
+}
+
 // The boundary, and the absence of any cap: 2,500 addresses are three requests.
 func TestALargeBatchIsSentInChunksOfAThousand(t *testing.T) {
 	for _, name := range []string{"chunks-of-one-thousand", "uncapped-input-is-chunked"} {
@@ -706,25 +830,18 @@ func assertEmpty(t *testing.T, answer reflect.Value, wire string) {
 	}
 }
 
-// The eight members held at their public type, a bool, until the next major:
-// the free plan's basics stopped carrying them on 2026-11-26, and an absent one
-// reads false there, as every such answer said for each before. Result's
-// unserved, which the middleware package reads, is what tells the two apart.
-var heldAtTheirPublicType = []string{
+// The eight service flags, the AS's type, the company and the abuse contact are
+// pointers like any member the basics leave out: an absent one reads nil.
+var heldFlags = []string{
 	"is_bot", "is_carrier", "is_satellite", "is_ssh",
 	"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent",
 }
 
-// The AS's type is held at its public type too, a string: the basics' AS stopped
-// carrying it, and an absent one reads empty.
 const heldAsnType = "asn.type"
 
-// The company and the abuse contact are held at their public types, structs,
-// since the basics stopped carrying them on 2026-11-28: an absent one reads the
-// struct's zero value, every member empty.
 var heldObjects = []string{"company", "abuse"}
 
-// assertAbsent holds a member to nil: not in this plan, never false or zero.
+// assertAbsent holds a member to nil: not in this answer, never false or zero.
 func assertAbsent(t *testing.T, answer reflect.Value, wire string) {
 	t.Helper()
 	_, name, nested := strings.Cut(wire, ".")
@@ -732,27 +849,6 @@ func assertAbsent(t *testing.T, answer reflect.Value, wire string) {
 		name = wire
 	}
 	member := wireField(t, answer, name)
-	if wire == heldAsnType {
-		if member.Kind() != reflect.String || member.String() != "" {
-			t.Errorf("%s is held at its public type, so an absent one must read empty, not %+v",
-				wire, member.Interface())
-		}
-		return
-	}
-	if !nested && slices.Contains(heldObjects, wire) {
-		if member.Kind() != reflect.Struct || !member.IsZero() {
-			t.Errorf("%s is held at its public type, so an absent one must read as an empty struct, not %+v",
-				wire, member.Interface())
-		}
-		return
-	}
-	if !nested && slices.Contains(heldAtTheirPublicType, wire) {
-		if member.Kind() != reflect.Bool || member.Bool() {
-			t.Errorf("%s is held at its public type, so an absent one must read false, not %+v",
-				wire, member.Interface())
-		}
-		return
-	}
 	if member.Kind() != reflect.Pointer {
 		t.Errorf("%s is not optional, so it cannot express absent-versus-false", wire)
 		return
@@ -888,12 +984,12 @@ type corpusData struct {
 		Target json.RawMessage `json:"target"`
 		Status int             `json:"status"`
 		Body   json.RawMessage `json:"body"`
+		Repeat int             `json:"repeat"`
 		Expect struct {
-			Present  map[string]json.RawMessage `json:"present"`
-			Objects  []string                   `json:"objects"`
-			Empty    []string                   `json:"empty"`
-			Absent   []string                   `json:"absent"`
-			AbsentIn map[string][]string        `json:"absentIn"`
+			corpusAnswer
+			Raises       *corpusRaises `json:"raises"`
+			Result       *corpusAnswer `json:"result"`
+			HTTPRequests *int          `json:"httpRequests"`
 		} `json:"expect"`
 	} `json:"lookup"`
 	Batch  []corpusBatch `json:"batch"`
@@ -903,17 +999,39 @@ type corpusData struct {
 	} `json:"bogons"`
 }
 
+// What an answer carries: the members present with their values, the objects
+// present, the objects present and empty, the members absent, and the members
+// absent inside an object.
+type corpusAnswer struct {
+	Present  map[string]json.RawMessage `json:"present"`
+	Objects  []string                   `json:"objects"`
+	Empty    []string                   `json:"empty"`
+	Absent   []string                   `json:"absent"`
+	AbsentIn map[string][]string        `json:"absentIn"`
+}
+
+// The error a capped answer raises.
+type corpusRaises struct {
+	Kind      string `json:"kind"`
+	Retryable bool   `json:"retryable"`
+	Status    int    `json:"status"`
+	Message   string `json:"message"`
+}
+
 type corpusBatch struct {
-	Name   string   `json:"name"`
-	Input  []string `json:"input"`
-	Repeat int      `json:"repeat"`
+	Name   string                     `json:"name"`
+	Input  []string                   `json:"input"`
+	Repeat int                        `json:"repeat"`
+	Serve  map[string]json.RawMessage `json:"serve"`
 	Expect struct {
-		Keys         []string          `json:"keys"`
-		HTTPRequests *int              `json:"httpRequests"`
-		BogonKeys    []string          `json:"bogonKeys"`
-		ErrorKeys    []string          `json:"errorKeys"`
-		KeyCount     int               `json:"keyCount"`
-		ErrorKinds   map[string]string `json:"errorKinds"`
+		Keys         []string                `json:"keys"`
+		HTTPRequests *int                    `json:"httpRequests"`
+		BogonKeys    []string                `json:"bogonKeys"`
+		ErrorKeys    []string                `json:"errorKeys"`
+		KeyCount     int                     `json:"keyCount"`
+		ErrorKinds   map[string]string       `json:"errorKinds"`
+		ErrorRaises  map[string]corpusRaises `json:"errorRaises"`
+		ErrorResults map[string]corpusAnswer `json:"errorResults"`
 	} `json:"expect"`
 }
 

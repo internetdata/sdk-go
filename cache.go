@@ -11,14 +11,14 @@ import (
 // goroutine, and the process with it, after New returned.
 const minCacheTTL = 100 * time.Nanosecond
 
-// reducedTTL is the longest an answer with trial_expired or cap_reached true is cached.
+// reducedTTL is the longest an answer with cap_reached true is cached.
 const reducedTTL = time.Minute
 
-// answerCache holds each address's answer for the client's TTL. A reduced answer,
-// one with trial_expired or cap_reached true, can change as soon as the
-// organization's day of full answers, its plan or its cap does, so it stays a
-// minute at most. It is still cached, or a busy
-// process would send every repeat of an address to the API.
+// answerCache holds each address's answer for the client's TTL. A capped answer,
+// one with cap_reached true, can change as soon as the organization's day of
+// full answers, its plan or its cap does, so it stays a minute at most. It is
+// still cached, or a busy process would send every repeat of an address to the
+// API.
 //
 // An answer is held under the address and the user agent sent with it: one
 // with an agent carries that agent's verdict, so it is kept apart from the
@@ -69,9 +69,7 @@ func (c *answerCache) expiry(key answerKey) (time.Time, bool) {
 }
 
 func (c *answerCache) lifeOf(result Result) time.Duration {
-	reduced := (result.TrialExpired != nil && *result.TrialExpired) ||
-		(result.CapReached != nil && *result.CapReached)
-	if reduced {
+	if BoolValue(result.CapReached) {
 		return min(c.ttl, reducedTTL)
 	}
 	return c.ttl

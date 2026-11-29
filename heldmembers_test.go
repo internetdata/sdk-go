@@ -4,11 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"reflect"
-	"regexp"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -21,15 +17,14 @@ func jsonOf(t *testing.T, v any) string {
 	return string(encoded)
 }
 
-// An answer short of a member whose type overlay.yaml keeps required is read,
-// and the member reads false (or empty, or as a struct with every member empty),
-// while the paths the answer left out are what the middleware package reads as
-// absent. Every call that reads a lookup says so, the batch's entries and a
-// cached repeat included.
-func TestAnAnswerWithoutAHeldMemberIsReadAndItReadsFalse(t *testing.T) {
+// An answer short of one of the eleven members the basics leave out is read, and
+// the member reads nil, never false, empty or a struct of empty members. Every
+// call that reads a lookup says so, the batch's entries and a cached repeat
+// included.
+func TestAnAnswerWithoutAHeldMemberIsReadAndItReadsAbsent(t *testing.T) {
 	whole := func() map[string]any {
 		answer := answerAbout("45.83.91.1", nil)
-		for _, flag := range heldAtTheirPublicType {
+		for _, flag := range heldFlags {
 			answer[flag] = true
 		}
 		answer["asn"] = map[string]any{"asn": 9009, "name": "M247 Europe SRL", "domain": "m247global.com",
@@ -48,18 +43,18 @@ func TestAnAnswerWithoutAHeldMemberIsReadAndItReadsFalse(t *testing.T) {
 		}
 		return answer
 	}
-	everyone := append(append(slices.Clone(heldAtTheirPublicType), heldObjects...), heldAsnType)
+	everyone := append(append(slices.Clone(heldFlags), heldObjects...), heldAsnType)
 	cases := map[string]struct {
 		answer map[string]any
 		left   []string
 	}{
 		"nothing absent":           {whole(), nil},
-		"every flag absent":        {without(heldAtTheirPublicType, false), heldAtTheirPublicType},
+		"every flag absent":        {without(heldFlags, false), heldFlags},
 		"the AS's type absent":     {without(nil, true), []string{heldAsnType}},
 		"the company absent":       {without([]string{"company"}, false), []string{"company"}},
 		"the abuse contact absent": {without([]string{"abuse"}, false), []string{"abuse"}},
 		"both objects absent":      {without(heldObjects, false), heldObjects},
-		"all eleven absent": {without(append(slices.Clone(heldAtTheirPublicType), heldObjects...), true),
+		"all eleven absent": {without(append(slices.Clone(heldFlags), heldObjects...), true),
 			everyone},
 		"one flag absent":       {without([]string{"is_ssh"}, false), []string{"is_ssh"}},
 		"the basics' own shape": {answerAbout("45.83.91.1", nil), everyone},
@@ -110,41 +105,46 @@ func TestAnAnswerWithoutAHeldMemberIsReadAndItReadsFalse(t *testing.T) {
 	}
 }
 
+// Each of the eleven is nil where the answer left it out and what was served
+// where it did not, with no exception: left is the paths the answer lacked.
 func assertHeldRead(t *testing.T, call string, result *Result, served map[string]any, left []string) {
 	t.Helper()
-	got := slices.Clone(result.unserved)
-	slices.Sort(got)
-	want := slices.Clone(left)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("%s left out %v, want %v", call, got, want)
-	}
-	flags := map[string]bool{
+	flags := map[string]*bool{
 		"is_bot": result.IsBot, "is_carrier": result.IsCarrier, "is_satellite": result.IsSatellite,
 		"is_ssh": result.IsSSH, "is_smtp": result.IsSMTP, "is_web": result.IsWeb,
 		"is_dns_resolver": result.IsDNSResolver, "is_bittorrent": result.IsBittorrent,
 	}
 	for flag, read := range flags {
-		if served[flag] == true && !read {
-			t.Errorf("%s: %s served true and read false", call, flag)
-		}
-		if _, present := served[flag]; !present && read {
-			t.Errorf("%s: %s absent and read true", call, flag)
+		_, servedFlag := served[flag]
+		switch {
+		case slices.Contains(left, flag) && read != nil:
+			t.Errorf("%s: %s absent and read %v", call, flag, *read)
+		case !slices.Contains(left, flag) && (read == nil || !*read || !servedFlag):
+			t.Errorf("%s: %s served true and read %v", call, flag, read)
 		}
 	}
-	if asn, ok := served["asn"].(map[string]any); ok {
-		wantType, _ := asn["type"].(string)
-		if result.Asn.Type != wantType {
-			t.Errorf("%s: asn.type read %q, want %q", call, result.Asn.Type, wantType)
-		}
+	wantType, typeServed := served["asn"].(map[string]any)["type"].(string)
+	switch {
+	case slices.Contains(left, heldAsnType) && result.Asn.Type != nil:
+		t.Errorf("%s: asn.type absent and read %q", call, *result.Asn.Type)
+	case !slices.Contains(left, heldAsnType) && (result.Asn.Type == nil || !typeServed || *result.Asn.Type != wantType):
+		t.Errorf("%s: asn.type served %q and read %v", call, wantType, result.Asn.Type)
 	}
 	company, _ := served["company"].(map[string]any)
-	if got := (Company{Name: stringOf(company["name"]), Domain: stringOf(company["domain"])}); result.Company != got {
-		t.Errorf("%s: company read %+v, want %+v", call, result.Company, got)
+	switch {
+	case slices.Contains(left, "company") && result.Company != nil:
+		t.Errorf("%s: company absent and read %+v", call, result.Company)
+	case !slices.Contains(left, "company") && (result.Company == nil ||
+		*result.Company != Company{Name: stringOf(company["name"]), Domain: stringOf(company["domain"])}):
+		t.Errorf("%s: company served %v and read %+v", call, company, result.Company)
 	}
 	abuse, _ := served["abuse"].(map[string]any)
-	if got := (AbuseContact{Email: stringOf(abuse["email"])}); result.Abuse != got {
-		t.Errorf("%s: abuse read %+v, want %+v", call, result.Abuse, got)
+	switch {
+	case slices.Contains(left, "abuse") && result.Abuse != nil:
+		t.Errorf("%s: abuse absent and read %+v", call, result.Abuse)
+	case !slices.Contains(left, "abuse") && (result.Abuse == nil ||
+		*result.Abuse != AbuseContact{Email: stringOf(abuse["email"])}):
+		t.Errorf("%s: abuse served %v and read %+v", call, abuse, result.Abuse)
 	}
 }
 
@@ -164,7 +164,7 @@ func TestAHeldMemberPresentButNotWellFormedIsStillRefused(t *testing.T) {
 		name   string
 		answer map[string]any
 	}
-	for _, flag := range heldAtTheirPublicType {
+	for _, flag := range heldFlags {
 		for _, value := range []any{"true", 1, nil, []any{true}, map[string]any{}} {
 			cases = append(cases, struct {
 				name   string
@@ -229,41 +229,5 @@ func TestADomainsHostingAsnWithoutATypeIsRead(t *testing.T) {
 	transport := &fixedTransport{status: 200, contentType: "application/json", body: jsonOf(t, answer)}
 	if err := answeringCalls["LookupDomain"](t.Context(), fixedClient(t, transport)); err != nil {
 		t.Fatalf("LookupDomain: %v", err)
-	}
-}
-
-// heldOptional lists what overlay.yaml puts back into required, no more and no
-// fewer, so a member held in one place and not the other fails here, and each
-// stays the value type it had: never a pointer.
-func TestHeldOptionalIsWhatOverlayYamlPutsBackIntoRequired(t *testing.T) {
-	overlay, err := os.ReadFile("overlay.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for schema, typ := range map[string]any{"LookupResponse": LookupResponse{}, "Asn": Asn{}} {
-		match := regexp.MustCompile(`schemas\.` + schema + `\.required\n    update:\n((?:      - \w+\n)+)`).
-			FindStringSubmatch(string(overlay))
-		if match == nil {
-			t.Fatalf("overlay.yaml puts nothing back into %s.required", schema)
-		}
-		var put []string
-		for _, line := range strings.Split(strings.TrimSpace(match[1]), "\n") {
-			put = append(put, strings.TrimPrefix(strings.TrimSpace(line), "- "))
-		}
-		var held []string
-		for candidate, names := range heldOptional {
-			if fmt.Sprintf("%T", typ) == candidate.String() {
-				held = names
-			}
-		}
-		if !slices.Equal(put, held) {
-			t.Errorf("overlay.yaml puts %v back into %s.required, heldOptional holds %v", put, schema, held)
-		}
-		for _, name := range put {
-			field, ok := fieldByWire(reflect.TypeOf(typ), name)
-			if !ok || field.Type.Kind() == reflect.Pointer {
-				t.Errorf("%s.%s is %v, want the value type it had before it was optional", schema, name, field.Type)
-			}
-		}
 	}
 }

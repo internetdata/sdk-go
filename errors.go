@@ -67,6 +67,64 @@ func (e *Error) Unwrap() error {
 	return e.cause
 }
 
+// CappedError is what a lookup returns for an answer whose cap_reached is
+// true: the organization's lookups with every field are used up, and the answer
+// has the basics. The API keeps answering such a key, so without this error a
+// program would run on, reading answers without the fields it was built on.
+//
+// It unwraps to an Error of KindQuotaExceeded, status 200, never retried, so
+// errors.As finds either; recover the answer with errors.As to a *CappedError
+// of the call's own answer type: Result for Lookup, MyIP and a batch's entries,
+// AsnLookupResponse for LookupASN, DomainLookupResponse for LookupDomain. No
+// option turns it off.
+type CappedError[T any] struct {
+	// Result is the answer the API gave, the basics, as the call would have
+	// returned it.
+	Result *T
+
+	err *Error
+}
+
+func (e *CappedError[T]) Error() string {
+	return e.err.Error()
+}
+
+// Retryable is always false: a retry is answered the same until the
+// organization's day, plan or cap changes.
+func (e *CappedError[T]) Retryable() bool {
+	return false
+}
+
+func (e *CappedError[T]) Unwrap() error {
+	return e.err
+}
+
+// The message every capped answer carries, naming no figure or plan.
+const cappedMessage = "this organization's lookups with every field are used up; this answer has the basics"
+
+// capped is the error for an answer whose cap_reached is true, nil for any other.
+func capped[T any](result *T, reached *bool) error {
+	if !BoolValue(reached) {
+		return nil
+	}
+	return &CappedError[T]{
+		Result: result,
+		err:    &Error{Kind: KindQuotaExceeded, Message: cappedMessage, StatusCode: http.StatusOK},
+	}
+}
+
+// answered is a lookup's outcome as the caller gets it: the error, or the
+// capped answer's error in place of the answer.
+func answered(result *Result, err error) (*Result, error) {
+	if err != nil {
+		return nil, err
+	}
+	if raised := capped(result, result.CapReached); raised != nil {
+		return nil, raised
+	}
+	return result, nil
+}
+
 func errorFromResponse(status int, header http.Header, body []byte) *Error {
 	message := messageOf(body)
 	if message == "" {

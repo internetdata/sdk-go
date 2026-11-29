@@ -322,7 +322,7 @@ type Asn struct {
 	RpkiStatus *string `json:"rpki_status,omitempty"`
 
 	// Type The kind of network it runs. On a paid plan or a free key's full answers.
-	Type string `json:"type"`
+	Type *string `json:"type,omitempty"`
 }
 
 // AsnHostedDomains From ASN Hosted Domains: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
@@ -342,7 +342,7 @@ type AsnLookupResponse struct {
 	// Asn The AS number.
 	Asn int `json:"asn"`
 
-	// CapReached On every answer to a key on a paid plan, and on no other: `false` while the answer has every field, `true` once its organization's overage cap is reached and the answer has the basics. Lookups answered past the cap are not billed; raising or removing the cap in Billing turns it `false` again.
+	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Country The country its registry assigned it to.
@@ -401,9 +401,6 @@ type AsnLookupResponse struct {
 
 	// Tier1 Whether it is one of the transit-free networks at the top of the hierarchy, which get transit from no one and peer with each other. On a paid plan or a free key's full answers.
 	Tier1 *bool `json:"tier1,omitempty"`
-
-	// TrialExpired On every answer to a key on the free plan, and on no other: `false` while its organization's lookups of the UTC day answer every field, `true` once those are used up and the answer has the basics.
-	TrialExpired *bool `json:"trial_expired,omitempty"`
 
 	// Type The kind of network it runs. On a paid plan or a free key's full answers.
 	Type *string `json:"type,omitempty"`
@@ -937,7 +934,7 @@ type DomainLookupResponse struct {
 	// Backlinks The registered domains whose home page links to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
 	Backlinks *DomainBacklinks `json:"backlinks,omitempty"`
 
-	// CapReached On every answer to a key on a paid plan, and on no other: `false` while the answer has every field, `true` once its organization's overage cap is reached and the answer has the basics. Lookups answered past the cap are not billed; raising or removing the cap in Billing turns it `false` again.
+	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// CohostedDomains From IP Hosted Domains: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
@@ -981,9 +978,6 @@ type DomainLookupResponse struct {
 
 	// Redirects The registered domains whose home page redirects to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
 	Redirects *DomainRedirects `json:"redirects,omitempty"`
-
-	// TrialExpired On every answer to a key on the free plan, and on no other: `false` while its organization's lookups of the UTC day answer every field, `true` once those are used up and the answer has the basics.
-	TrialExpired *bool `json:"trial_expired,omitempty"`
 
 	// Web What our crawl last read of the domain's own home page, every member empty where it holds none. On a paid plan or a free key's full answers.
 	Web *DomainWeb `json:"web,omitempty"`
@@ -1240,7 +1234,7 @@ type LookupError struct {
 // LookupResponse What every database says about one address.
 type LookupResponse struct {
 	// Abuse Where to report abuse, from IP Abuse Contact.
-	Abuse AbuseContact `json:"abuse"`
+	Abuse *AbuseContact `json:"abuse,omitempty"`
 
 	// Asn The network announcing the address, from IP ASN.
 	Asn Asn `json:"asn"`
@@ -1251,7 +1245,7 @@ type LookupResponse struct {
 	// Bot `{}` when `is_bot` is false. On a paid plan or a free key's full answers.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached On every answer to a key on a paid plan, and on no other: `false` while the answer has every field, `true` once its organization's overage cap is reached and the answer has the basics. Lookups answered past the cap are not billed; raising or removing the cap in Billing turns it `false` again.
+	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Carrier `{}` when `is_carrier` is false. On a paid plan or a free key's full answers.
@@ -1261,7 +1255,7 @@ type LookupResponse struct {
 	Cdn *ClassDetail `json:"cdn,omitempty"`
 
 	// Company Who uses the address, from IP Company.
-	Company Company `json:"company"`
+	Company *Company `json:"company,omitempty"`
 
 	// Dcproxy `{}` when `is_dcproxy` is false. On a paid plan or a free key's full answers.
 	Dcproxy *ProxyDetail `json:"dcproxy,omitempty"`
@@ -1285,16 +1279,16 @@ type LookupResponse struct {
 	IsAnycast bool `json:"is_anycast"`
 
 	// IsBittorrent In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a free key's full answers.
-	IsBittorrent bool `json:"is_bittorrent"`
+	IsBittorrent *bool `json:"is_bittorrent,omitempty"`
 
 	// IsBogon Reserved space, answered from the address alone.
 	IsBogon bool `json:"is_bogon"`
 
 	// IsBot In Bot IP: an automated client's address, such as a search engine's or an AI company's crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose, what it does and whether its operator vouches for the address. On a paid plan or a free key's full answers.
-	IsBot bool `json:"is_bot"`
+	IsBot *bool `json:"is_bot,omitempty"`
 
 	// IsCarrier In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers.
-	IsCarrier bool `json:"is_carrier"`
+	IsCarrier *bool `json:"is_carrier,omitempty"`
 
 	// IsCdn In CDN IP: a content delivery network. On a paid plan or a free key's full answers.
 	IsCdn *bool `json:"is_cdn,omitempty"`
@@ -1303,7 +1297,7 @@ type LookupResponse struct {
 	IsDcproxy *bool `json:"is_dcproxy,omitempty"`
 
 	// IsDNSResolver In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full answers.
-	IsDNSResolver bool `json:"is_dns_resolver"`
+	IsDNSResolver *bool `json:"is_dns_resolver,omitempty"`
 
 	// IsHosting In Hosting IP: a hosting or cloud network. On a paid plan or a free key's full answers.
 	IsHosting *bool `json:"is_hosting,omitempty"`
@@ -1321,13 +1315,13 @@ type LookupResponse struct {
 	IsResproxy *bool `json:"is_resproxy,omitempty"`
 
 	// IsSatellite In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full answers.
-	IsSatellite bool `json:"is_satellite"`
+	IsSatellite *bool `json:"is_satellite,omitempty"`
 
 	// IsSMTP In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers.
-	IsSMTP bool `json:"is_smtp"`
+	IsSMTP *bool `json:"is_smtp,omitempty"`
 
 	// IsSSH In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers.
-	IsSSH bool `json:"is_ssh"`
+	IsSSH *bool `json:"is_ssh,omitempty"`
 
 	// IsTor In Tor IP: a Tor exit.
 	IsTor bool `json:"is_tor"`
@@ -1336,7 +1330,7 @@ type LookupResponse struct {
 	IsVpn *bool `json:"is_vpn,omitempty"`
 
 	// IsWeb In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full answers.
-	IsWeb bool `json:"is_web"`
+	IsWeb *bool `json:"is_web,omitempty"`
 
 	// Location Where the address is.
 	Location Location `json:"location"`
@@ -1367,9 +1361,6 @@ type LookupResponse struct {
 
 	// Tor Tor IP's row, `{}` when `is_tor` is false.
 	Tor ClassDetail `json:"tor"`
-
-	// TrialExpired On every answer to a key on the free plan, and on no other: `false` while its organization's lookups of the UTC day answer every field, `true` once those are used up and the answer has the basics.
-	TrialExpired *bool `json:"trial_expired,omitempty"`
 
 	// UserAgent When the request sent `user_agent`, with every field, the agent it names and whether this address bears it out. Absent otherwise.
 	UserAgent *UserAgentVerdict `json:"user_agent,omitempty"`

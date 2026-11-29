@@ -56,11 +56,11 @@ func TestALookupWithoutAKeyAnswersTheBasics(t *testing.T) {
 				t.Errorf("the country %q or the AS %d is empty, and both are on every plan",
 					r.Location.Country, r.Asn.Asn)
 			}
-			// The basics: none of a paid plan's members, and no trial_expired, which a
-			// free key's answers carry.
-			if r.IsVpn != nil || r.Vpn != nil || r.Location.City != nil || r.TrialExpired != nil {
-				t.Errorf("a keyless answer carries a paid member: is_vpn %v, vpn %v, city %v, trial_expired %v",
-					r.IsVpn, r.Vpn, r.Location.City, r.TrialExpired)
+			// The basics: none of a paid plan's members, and no cap_reached, which an
+			// answer to a key carries.
+			if r.IsVpn != nil || r.Vpn != nil || r.Location.City != nil || r.CapReached != nil {
+				t.Errorf("a keyless answer carries a paid member: is_vpn %v, vpn %v, city %v, cap_reached %v",
+					r.IsVpn, r.Vpn, r.Location.City, r.CapReached)
 			}
 			assertServedAsSent(t, r.LookupResponse, rec.jsonBody(t, "/"+probe))
 		})
@@ -175,30 +175,46 @@ func TestABogonIsAnsweredWithoutTouchingTheNetwork(t *testing.T) {
 }
 
 // The staging key is on the free plan: its organization's first lookups each
-// UTC day answer every member, company and abuse contact included, and the rest
-// the basics, each saying which.
-func TestAFreePlanKeysAnswerIsAFullOneOrTheBasicsAndSaysWhich(t *testing.T) {
+// UTC day answer every member, company and abuse contact included, with
+// cap_reached false, and past them the call raises quota_exceeded whose result
+// is the basics with cap_reached true. The org's day is usually spent already,
+// so which one this run gets is not fixed: the two are asserted by their
+// relation, never by a count or a set of fields.
+func TestAFreePlanKeysLookupIsAFullAnswerOrQuotaExceededWithTheBasics(t *testing.T) {
 	client, rec := keyedClient(t)
 
 	r, err := client.Lookup(t.Context(), probe)
-	if err != nil {
-		t.Fatalf("Lookup(%s): %v", probe, err)
-	}
 	assertCarriedKey(t, rec)
 
 	raw := rec.jsonBody(t, "/"+probe)
-	expired, ok := raw["trial_expired"].(bool)
-	if !ok || r.TrialExpired == nil || *r.TrialExpired != expired {
-		t.Fatalf("trial_expired is %v on the wire and %v on the result, want the same boolean",
-			raw["trial_expired"], r.TrialExpired)
+	wire, ok := raw["cap_reached"].(bool)
+	if !ok {
+		t.Fatalf("cap_reached is %v on the wire, want a boolean on every answer to a key", raw["cap_reached"])
 	}
-	if hosting := r.IsHosting != nil; hosting == expired {
-		t.Errorf("is_hosting served: %v, trial_expired: %v; one must be the other's opposite", hosting, expired)
+	answer := r
+	if err != nil {
+		var capped *internetdata.CappedError[internetdata.Result]
+		var refused *internetdata.Error
+		if !errors.As(err, &capped) || !errors.As(err, &refused) {
+			t.Fatalf("Lookup(%s): %v, want an answer or quota_exceeded carrying one", probe, err)
+		}
+		if refused.Kind != internetdata.KindQuotaExceeded || refused.StatusCode != http.StatusOK || refused.Retryable() {
+			t.Errorf("raised %s %d retryable %v, want quota_exceeded 200, not retried",
+				refused.Kind, refused.StatusCode, refused.Retryable())
+		}
+		answer = capped.Result
 	}
-	if _, company := raw["company"]; company == expired {
-		t.Errorf("company served: %v, trial_expired: %v; one must be the other's opposite", company, expired)
+	if (err != nil) != wire || answer.CapReached == nil || *answer.CapReached != wire {
+		t.Fatalf("cap_reached is %v on the wire, %v on the result, and the call's error is %v: want all three to agree",
+			wire, answer.CapReached, err)
 	}
-	assertServedAsSent(t, r.LookupResponse, raw)
+	if hosting := answer.IsHosting != nil; hosting == wire {
+		t.Errorf("is_hosting served: %v, cap_reached: %v; one must be the other's opposite", hosting, wire)
+	}
+	if _, company := raw["company"]; company == wire {
+		t.Errorf("company served: %v, cap_reached: %v; one must be the other's opposite", company, wire)
+	}
+	assertServedAsSent(t, answer.LookupResponse, raw)
 }
 
 func TestAFreePlanKeysBatchOfTwoIsRefusedAsABadRequestOnce(t *testing.T) {
@@ -231,11 +247,17 @@ func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
 	}
 	assertCarriedKey(t, rec)
 
-	if got[probe].Err != nil {
-		t.Fatalf("a free-plan key's batch of one failed: %v", got[probe].Err)
+	// The answer, or the capped one's quota_exceeded: the org's day decides.
+	answer := got[probe]
+	if answer.Err != nil {
+		var capped *internetdata.CappedError[internetdata.Result]
+		if !errors.As(answer.Err, &capped) || answer.Result != nil || !internetdata.BoolValue(capped.Result.CapReached) {
+			t.Fatalf("a free-plan key's batch of one failed: %v", answer.Err)
+		}
+		return
 	}
-	if got[probe].Result.TrialExpired == nil {
-		t.Error("a free-plan key's answer carries no trial_expired")
+	if answer.Result.CapReached == nil || *answer.Result.CapReached {
+		t.Errorf("a free-plan key's answer carries cap_reached %v, want false", answer.Result.CapReached)
 	}
 }
 
@@ -328,21 +350,9 @@ func assertAskedOnce(t *testing.T, rec *recorder, path string) {
 	}
 }
 
-// The members held at their public type until the next major: the basics
-// stopped carrying the eight flags and the AS's type on 2026-11-26 and the
-// company and the abuse contact on 2026-11-28, and one the wire left out reads
-// false, empty, or as a struct with every member empty, as each said before.
-var heldAtTheirPublicType = map[string]bool{
-	"LookupResponse.is_bot": true, "LookupResponse.is_carrier": true, "LookupResponse.is_satellite": true,
-	"LookupResponse.is_ssh": true, "LookupResponse.is_smtp": true, "LookupResponse.is_web": true,
-	"LookupResponse.is_dns_resolver": true, "LookupResponse.is_bittorrent": true, "Asn.type": true,
-	"LookupResponse.company": true, "LookupResponse.abuse": true,
-}
-
 // A member the wire carried reached the result, and one it did not is absent
 // from it, never false or zero: at the top level, and inside each object
-// served with members. A held member is the one exception, and reads false or
-// empty then.
+// served with members.
 func assertServedAsSent(t *testing.T, answer any, raw map[string]any) {
 	t.Helper()
 	value := reflect.ValueOf(answer)
@@ -350,12 +360,6 @@ func assertServedAsSent(t *testing.T, answer any, raw map[string]any) {
 		name, _, _ := strings.Cut(value.Type().Field(i).Tag.Get("json"), ",")
 		member := value.Field(i)
 		served, onTheWire := raw[name]
-		if held := heldAtTheirPublicType[value.Type().Name()+"."+name]; held && !onTheWire {
-			if !member.IsZero() {
-				t.Errorf("%s was not served and reads %v, want false or empty", name, member)
-			}
-			continue
-		}
 		if member.Kind() == reflect.Pointer && member.IsNil() {
 			if onTheWire {
 				t.Errorf("%s was served and the client dropped it", name)

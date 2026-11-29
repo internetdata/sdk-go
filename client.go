@@ -4,8 +4,11 @@
 //
 // Start with New and Client.Lookup. No API key is needed to try it: without one
 // a lookup answers the basics, and a free key answers every field on its
-// organization's first lookups each UTC day, then the basics. A batch needs a
-// paid plan, and Client.Database a key carrying the db.download scope.
+// organization's first lookups each UTC day. Once an organization's lookups with
+// every field are used up, the API answers a key with the basics and
+// cap_reached true, and each lookup returns a CappedError holding that answer
+// instead of handing it back as one with every field. A batch needs a paid
+// plan, and Client.Database a key carrying the db.download scope.
 package internetdata
 
 import (
@@ -126,6 +129,12 @@ func New(opts ...Option) (*Client, error) {
 // served, then cached for this client. Treat the answer as read only: repeat
 // lookups of one address hand back the same cached pointers.
 //
+// An answer whose cap_reached is true, the basics a key gets once its
+// organization's lookups with every field are used up, is returned as a
+// *CappedError holding it, and never retried. It is cached for a minute at
+// most, and each lookup it answers returns the error again. A bogon and an
+// answer without a key are never capped.
+//
 // Calls that miss the cache while a request for their address is in flight, a
 // batch's included, await that request rather than sending their own, and take
 // its answer, sent under the options of the call that led it. The request runs
@@ -161,10 +170,10 @@ func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*
 	key := answerKey{ip: ip, agent: call.agent}
 	ctx = call.carry(ctx)
 	if c.cache == nil {
-		return c.serve(ctx, key, call.retries)
+		return answered(c.serve(ctx, key, call.retries))
 	}
 	if hit, ok := c.cache.Get(key); ok {
-		return &hit, nil
+		return answered(&hit, nil)
 	}
 
 	led, joined := c.flights.board([]answerKey{key})
@@ -207,7 +216,7 @@ func (c *Client) serve(ctx context.Context, key answerKey, retries int) (*Result
 // MyIP looks up the address this client is calling from.
 //
 // The answer is the one Lookup would give for that address, and it costs the
-// same against your allowance. The address is the one our edge observed, so a
+// same against your allowance, a capped one included. The address is the one our edge observed, so a
 // call made through a proxy or a VPN reports the exit it left through rather
 // than the machine that made it - usually the point of asking.
 //
@@ -224,9 +233,9 @@ func (c *Client) MyIP(ctx context.Context, opts ...LookupOption) (*Result, error
 	}
 	ctx = call.carry(ctx)
 	params := &api.LookupMyIPParams{UserAgent: agentParam(call.agent)}
-	return withRetry(ctx, call.retries, func() (*Result, error) {
+	return answered(withRetry(ctx, call.retries, func() (*Result, error) {
 		return decodeLookup(c.api.LookupMyIP(ctx, params))
-	})
+	}))
 }
 
 // LookupASN answers what InternetData knows about one autonomous system: its
@@ -236,7 +245,8 @@ func (c *Client) MyIP(ctx context.Context, opts ...LookupOption) (*Result, error
 //
 // Not cached, and not batched: the cache and the batch are for addresses.
 // UserAgent is refused as a bad_request with nothing sent, since an AS answer
-// carries no user agent verdict.
+// carries no user agent verdict. An answer whose cap_reached is true is
+// returned as a *CappedError of AsnLookupResponse holding it.
 func (c *Client) LookupASN(
 	ctx context.Context, asn uint32, opts ...LookupOption,
 ) (*AsnLookupResponse, error) {
@@ -251,9 +261,16 @@ func (c *Client) LookupASN(
 		return nil, err
 	}
 	ctx = call.carry(ctx)
-	return withRetry(ctx, call.retries, func() (*AsnLookupResponse, error) {
+	answer, err := withRetry(ctx, call.retries, func() (*AsnLookupResponse, error) {
 		return decodeAnswer[AsnLookupResponse](c.api.LookupAsn(ctx, strconv.FormatUint(uint64(asn), 10)))
 	})
+	if err != nil {
+		return nil, err
+	}
+	if raised := capped(answer, answer.CapReached); raised != nil {
+		return nil, raised
+	}
+	return answer, nil
 }
 
 // LookupDomain answers what InternetData knows about one domain: on every plan
@@ -264,7 +281,8 @@ func (c *Client) LookupASN(
 //
 // Not cached, and not batched: the cache and the batch are for addresses.
 // UserAgent is refused as a bad_request with nothing sent, since a domain
-// answer carries no user agent verdict.
+// answer carries no user agent verdict. An answer whose cap_reached is true is
+// returned as a *CappedError of DomainLookupResponse holding it.
 func (c *Client) LookupDomain(
 	ctx context.Context, domain string, opts ...LookupOption,
 ) (*DomainLookupResponse, error) {
@@ -279,9 +297,16 @@ func (c *Client) LookupDomain(
 		return nil, err
 	}
 	ctx = call.carry(ctx)
-	return withRetry(ctx, call.retries, func() (*DomainLookupResponse, error) {
+	answer, err := withRetry(ctx, call.retries, func() (*DomainLookupResponse, error) {
 		return decodeAnswer[DomainLookupResponse](c.api.LookupDomain(ctx, domain))
 	})
+	if err != nil {
+		return nil, err
+	}
+	if raised := capped(answer, answer.CapReached); raised != nil {
+		return nil, raised
+	}
+	return answer, nil
 }
 
 // LookupBatch looks many addresses up in as few requests as possible.
@@ -293,7 +318,8 @@ func (c *Client) LookupDomain(
 // this batch's answer for its address. The answers are keyed by address rather than positional,
 // so duplicates in the input collapse to a single entry and the caller never
 // has to line two lists up. An address that fails carries its error as its
-// value, so one bad entry cannot lose the rest of the answers: the API reports
+// value, a capped answer's *CappedError included, so one bad entry cannot lose
+// the rest of the answers: the API reports
 // a per-entry failure with the status the single lookup would have answered,
 // and a chunk that fails as a whole marks every address in it. POST /batch
 // needs a paid plan: without a key every address in a request of two or more
@@ -396,7 +422,7 @@ func (c *Client) lookupBatch(
 		}
 		if c.cache != nil {
 			if hit, ok := c.cache.Get(key); ok {
-				results[key] = BatchResult{Result: &hit}
+				results[key] = entry(&hit, nil)
 				continue
 			}
 		}
@@ -425,7 +451,9 @@ func (c *Client) lookupBatch(
 	// Every unit records its own outcome and returns nil, so this only waits.
 	_ = group.Wait()
 	for _, chunkAnswers := range answers {
-		maps.Copy(results, chunkAnswers)
+		for key, answer := range chunkAnswers {
+			results[key] = entry(answer.Result, answer.Err)
+		}
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -532,7 +560,7 @@ func (c *Client) lookupChunk(ctx context.Context, keys []answerKey, retries int)
 			continue
 		}
 		if raw, ok := body.Errors[ip]; ok {
-			failed, _, ok := decodeComplete[api.BatchLookupError](raw)
+			failed, ok := decodeComplete[api.BatchLookupError](raw)
 			if !ok {
 				out[key] = BatchResult{Err: unreadable(body.status, "the batch error for "+ip+" was not one")}
 				continue
@@ -582,10 +610,18 @@ func (c *Client) IsBogon(ip string) bool {
 }
 
 // BatchResult is one address's outcome within a batch. Exactly one of Result
-// and Err is set.
+// and Err is set. An address answered with the basics because its
+// organization's lookups with every field are used up carries a *CappedError of
+// Result as its Err, holding the answer.
 type BatchResult struct {
 	Result *Result
 	Err    error
+}
+
+// entry is a batch address's outcome as answered would give it to a lookup.
+func entry(result *Result, err error) BatchResult {
+	result, err = answered(result, err)
+	return BatchResult{Result: result, Err: err}
 }
 
 // Option configures a Client.
@@ -639,8 +675,7 @@ func WithBaseURL(rawURL string) Option {
 }
 
 // WithCache sizes the per-client answer cache. Defaults are 10000 addresses and
-// a one hour TTL. An answer marked TrialExpired or CapReached stays a minute at
-// most. A TTL under 100ns is refused by New: a bare number such as 60 is 60ns,
+// a one hour TTL. An answer marked CapReached stays a minute at most. A TTL under 100ns is refused by New: a bare number such as 60 is 60ns,
 // so write it as 60*time.Second.
 func WithCache(size int, ttl time.Duration) Option {
 	return func(c *config) error {

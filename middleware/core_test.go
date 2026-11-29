@@ -130,7 +130,7 @@ func TestAPaidMemberInsideAnObjectEveryPlanGetsIsWarnedAboutByItsPath(t *testing
 
 // is_bot is a paid plan's: a bot condition blocks a bot's address on one, and
 // in the basics, which carry no is_bot, it is reported once and blocks
-// nothing, though the attached IsBot reads false there.
+// nothing, the attached IsBot being nil there.
 func TestAnIsBotConditionBlocksABotsAddressAndIsReportedInTheBasics(t *testing.T) {
 	for name, blocked := range map[string]bool{"paid-bot": true, "free-answer": false} {
 		origin := serving(t, lookupBody(t, name), nil)
@@ -147,8 +147,9 @@ func TestAnIsBotConditionBlocksABotsAddressAndIsReportedInTheBasics(t *testing.T
 		if err != nil || lookup.Err != nil {
 			t.Fatalf("%s: Evaluate: %v, %v", name, err, lookup.Err)
 		}
-		if lookup.Result.IsBot != blocked {
-			t.Errorf("%s: attached IsBot = %v, want %v", name, lookup.Result.IsBot, blocked)
+		if (lookup.Result.IsBot != nil) != blocked || internetdata.BoolValue(lookup.Result.IsBot) != blocked {
+			t.Errorf("%s: attached IsBot = %v, want %v where the answer carries it and nil where it does not",
+				name, lookup.Result.IsBot, blocked)
 		}
 		if lookup.Blocked != blocked {
 			t.Errorf("%s: Blocked = %v, want %v", name, lookup.Blocked, blocked)
@@ -162,7 +163,8 @@ func TestAnIsBotConditionBlocksABotsAddressAndIsReportedInTheBasics(t *testing.T
 // A Result built by hand was served in full, so each of the eight reads as the
 // value it holds, and a bot condition decides on it.
 func TestAResultBuiltByHandHasEveryMemberServed(t *testing.T) {
-	result := &internetdata.Result{LookupResponse: internetdata.LookupResponse{IsBot: true}}
+	bot := true
+	result := &internetdata.Result{LookupResponse: internetdata.LookupResponse{IsBot: &bot}}
 	conditions := middleware.Conditions{{"is_bot": true}}
 	if !middleware.Matches(conditions, result) {
 		t.Error("a hand-built bot did not match an is_bot condition")
@@ -209,10 +211,9 @@ func TestAnAsnTypeTheAnswerDoesNotCarryIsReportedByItsPath(t *testing.T) {
 
 // The company and the abuse contact are a free key's full answers' or a paid
 // plan's, so the basics carry neither, and a term inside either is reported by
-// the object's name, never matches, and never panics, though the attached
-// Company and Abuse read as structs with every member empty. A term on the empty
-// value ("" or the empty any-of) is the one that would match a member read as
-// its zero value.
+// the object's name, never matches, and never panics, the attached Company and
+// Abuse being nil. A term on the empty value ("" or the empty any-of) is the one
+// that would match a member read as its zero value.
 func TestACompanyOrAbuseTermOverAnAnswerWithoutTheObjectReportsTheObject(t *testing.T) {
 	origin := serving(t, freeAnswer(t), nil)
 	client, err := internetdata.New(internetdata.WithBaseURL(origin.URL))
@@ -223,8 +224,8 @@ func TestACompanyOrAbuseTermOverAnAnswerWithoutTheObjectReportsTheObject(t *test
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
-	if result.Company.Name != "" || result.Company.Domain != "" || result.Abuse.Email != "" {
-		t.Fatalf("Company %+v and Abuse %+v, want every member empty", result.Company, result.Abuse)
+	if result.Company != nil || result.Abuse != nil {
+		t.Fatalf("Company %+v and Abuse %+v, want both nil", result.Company, result.Abuse)
 	}
 	for member, condition := range map[string]middleware.Conditions{
 		"company": {{"company": middleware.BlockCondition{"type": "hosting"}}},

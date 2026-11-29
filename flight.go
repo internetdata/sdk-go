@@ -60,11 +60,11 @@ func (f *flights) land(key answerKey, fl *flight, result *Result, err error) {
 }
 
 // answer is the landed outcome as one caller's own, a copy of the result as a
-// cache hit is.
+// cache hit is, raised as a capped answer is for every caller awaiting it.
 func (fl *flight) answer() (*Result, error) {
 	if fl.err != nil {
 		return nil, fl.err
 	}
 	result := *fl.result
-	return &result, nil
+	return answered(&result, nil)
 }

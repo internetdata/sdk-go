@@ -20,6 +20,10 @@ const (
 	DefaultRetries = 0
 )
 
+// cappedLogEvery is how often a middleware says its lookups are capped: once a
+// minute, however many requests fail open meanwhile.
+const cappedLogEvery = time.Minute
+
 // RequestView is enough of an incoming request for a selector to work with,
 // whatever framework it came from. An adapter supplies one of these per request.
 type RequestView struct {
@@ -121,6 +125,8 @@ type Core[Req any] struct {
 	skip           func(Req) bool
 	agents         *agentLedger
 	warn           func(string)
+	logger         *slog.Logger
+	cappedLog      *window
 }
 
 // New builds a Core, or refuses a condition that could never be what anyone
@@ -187,6 +193,8 @@ func New[Req any](options Options[Req], defaultIPSelector IPSelector[Req]) (*Cor
 		skip:           options.Skip,
 		agents:         agents,
 		warn:           onceEach(func(message string) { logger.Warn(message) }),
+		logger:         logger,
+		cappedLog:      &window{every: cappedLogEvery, now: time.Now},
 	}, nil
 }
 
@@ -197,7 +205,10 @@ func (c *Core[Req]) Blocking() bool { return len(c.condition) > 0 }
 //
 // The error return is a MISCONFIGURATION - a condition naming a member the plan
 // does not serve, with OnMissingField set to error. A failed LOOKUP is not an
-// error here: it lands on Lookup.Err and the request is let through.
+// error here: it lands on Lookup.Err and the request is let through. A capped
+// answer, the basics a key gets once its organization's lookups with every field
+// are used up, is a failed lookup: nothing is attached, and the middleware logs
+// at error level, naming quota_exceeded, at most once a minute.
 func (c *Core[Req]) Evaluate(ctx context.Context, request Req) (*Lookup, error) {
 	return c.EvaluateAgent(ctx, request, "")
 }
@@ -238,6 +249,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	result, err := c.client.Lookup(lookupCtx, ip, options...)
 	if err != nil {
+		c.logCapped(err)
 		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed}, nil
 	}
 	if len(c.condition) > 0 {
@@ -264,6 +276,15 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		Result:  result,
 		Blocked: len(c.condition) > 0 && !verified && Matches(c.condition, result),
 	}, nil
+}
+
+// logCapped is the one loud signal a site that fails open gets that its lookups
+// are capped, so it says so at error level, once a window.
+func (c *Core[Req]) logCapped(err error) {
+	var capped *internetdata.CappedError[internetdata.Result]
+	if errors.As(err, &capped) && c.cappedLog.open() {
+		c.logger.Error("lookup failed: " + err.Error())
+	}
 }
 
 func (c *Core[Req]) reportMissing(result *internetdata.Result, sentNoAgent bool) error {
@@ -353,6 +374,26 @@ func BindSelectors[Req any](view func(Req) RequestView) Selectors[Req] {
 			}
 		},
 	}
+}
+
+// window lets one call through every `every`.
+type window struct {
+	every time.Duration
+	now   func() time.Time
+
+	mu   sync.Mutex
+	last time.Time
+}
+
+func (w *window) open() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := w.now()
+	if !w.last.IsZero() && now.Sub(w.last) < w.every {
+		return false
+	}
+	w.last = now
+	return true
 }
 
 // A misconfiguration is the same on every request, so saying so once is a

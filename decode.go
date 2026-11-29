@@ -26,15 +26,14 @@ func decodeAnswer[T any](res *http.Response, err error) (*T, error) {
 	if err != nil {
 		return nil, err
 	}
-	answer, _, ok := decodeComplete[T](body)
+	answer, ok := decodeComplete[T](body)
 	if !ok {
 		return nil, unreadable(res.StatusCode, "the response was not the answer this call returns")
 	}
 	return answer, nil
 }
 
-// Reads a lookup's answer as decodeAnswer reads any other, and keeps what it
-// left out of the members LookupResponse holds at a type that cannot say so.
+// Reads a lookup's answer as decodeAnswer reads any other.
 func decodeLookup(res *http.Response, err error) (*Result, error) {
 	body, err := answerBody(res, err)
 	if err != nil {
@@ -64,34 +63,33 @@ func answerBody(res *http.Response, err error) ([]byte, error) {
 
 // Decodes raw, one lookup's answer, as a Result.
 func lookupResult(raw []byte) (*Result, bool) {
-	answer, left, ok := decodeComplete[api.LookupResponse](raw)
+	answer, ok := decodeComplete[api.LookupResponse](raw)
 	if !ok {
 		return nil, false
 	}
-	return &Result{LookupResponse: *answer, unserved: left}, true
+	return &Result{LookupResponse: *answer}, true
 }
 
-// Decodes raw as a T holding every member T requires, and names, by path, the
-// members of heldOptional it did not carry. The answer is decoded from the
-// value complete hands back, each date-time in the spelling time.Time reads, so
-// json.Number keeps every digit of a number on the way.
-func decodeComplete[T any](raw []byte) (*T, []string, bool) {
+// Decodes raw as a T holding every member T requires. The answer is decoded
+// from the value complete hands back, each date-time in the spelling time.Time
+// reads, so json.Number keeps every digit of a number on the way.
+func decodeComplete[T any](raw []byte) (*T, bool) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&value) != nil || decoder.Decode(new(any)) != io.EOF {
-		return nil, nil, false
+		return nil, false
 	}
 	value, ok := complete(reflect.TypeFor[T](), value)
 	if !ok {
-		return nil, nil, false
+		return nil, false
 	}
 	spelled, err := json.Marshal(value)
 	var answer T
 	if err != nil || json.Unmarshal(spelled, &answer) != nil {
-		return nil, nil, false
+		return nil, false
 	}
-	return &answer, unserved(reflect.TypeFor[T](), value, ""), true
+	return &answer, true
 }
 
 var (
@@ -99,14 +97,11 @@ var (
 	timeType    = reflect.TypeFor[time.Time]()
 )
 
-// The members the spec does not require that overlay.yaml keeps required, so a
-// v2 minor keeps their public types, by the Go type holding them: the free
-// plan's basics carry none of the eight flags, the AS's type, the company or the
-// abuse contact, and each reads false, empty or as a struct of empty members
-// then. An answer without one is read; a member present is checked as any
-// other, and is refused as a string, a number or null, and a present company or
-// abuse contact still holds its own required members.
-var heldOptional = map[reflect.Type][]string{
+// The optional members that are never null: the eight flags the basics leave
+// out, the AS's type, the company and the abuse contact. Absent reads nil; one
+// present as null, which the spec gives no meaning, is refused as any wrong
+// type is, by the Go type holding them.
+var neverNull = map[reflect.Type][]string{
 	reflect.TypeFor[LookupResponse](): {
 		"is_bot", "is_carrier", "is_satellite", "is_ssh",
 		"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent",
@@ -115,15 +110,15 @@ var heldOptional = map[reflect.Type][]string{
 	reflect.TypeFor[Asn](): {"type"},
 }
 
-// The members the spec requires that overlay.yaml generates as pointers, so a
-// v2 minor keeps their public types, by the Go type holding them. Each is still
-// refused absent or null, as any required member is.
+// The members the spec requires that overlay.yaml generates as pointers, so
+// their public types stay as v2 had them, by the Go type holding them. Each is
+// still refused absent or null, as any required member is.
 var heldRequired = map[reflect.Type][]string{
 	reflect.TypeFor[Asn](): {"country", "rpki_status"},
 }
 
 // The members the spec gives format: date that overlay.yaml generates as
-// strings, so a v2 minor keeps their public types, by the Go type holding them.
+// strings, so their public types stay as v2 had them, by the Go type holding them.
 // Each is refused unless it is RFC 3339's full-date on a real day, the check
 // the types.Date it would otherwise be makes.
 var heldDates = map[reflect.Type][]string{
@@ -218,10 +213,9 @@ func complete(t reflect.Type, raw any) (any, bool) {
 				continue
 			}
 			value, present := object[name]
-			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty") &&
-				!slices.Contains(heldOptional[t], name)
+			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty")
 			held := slices.Contains(heldRequired[t], name)
-			if (required || held) && !present || held && value == nil {
+			if (required || held) && !present || (held || slices.Contains(neverNull[t], name)) && present && value == nil {
 				return raw, false
 			}
 			if present && value != nil && slices.Contains(heldDates[t], name) && !fullDate(value) {
@@ -255,27 +249,4 @@ func complete(t reflect.Type, raw any) (any, bool) {
 		}
 	}
 	return raw, true
-}
-
-// Names, by path, the members of heldOptional the decoded object raw, a t, did
-// not carry, looking inside each member that is an object too (asn.type).
-func unserved(t reflect.Type, raw any, prefix string) []string {
-	object, ok := raw.(map[string]any)
-	if !ok || t.Kind() != reflect.Struct {
-		return nil
-	}
-	var left []string
-	for _, name := range heldOptional[t] {
-		if _, present := object[name]; !present {
-			left = append(left, prefix+name)
-		}
-	}
-	for i := range t.NumField() {
-		field := t.Field(i)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if field.Type.Kind() == reflect.Struct && field.IsExported() && name != "" && name != "-" {
-			left = append(left, unserved(field.Type, object[name], prefix+name+".")...)
-		}
-	}
-	return left
 }

@@ -21,7 +21,7 @@ import internetdata "github.com/internetdata/sdk-go/v3"
 
 ## Usage
 
-**No API key needed to try it.** A lookup without a key answers the basics: where an address is, the AS behind it, whether it's a Tor exit, a relay or anycast, and its hostname. The address's company and its abuse contact are a free key's full answers' or a paid plan's, and a free key answers every field on its organization's first lookups each UTC day, then the basics.
+**No API key needed to try it.** A lookup without a key answers the basics: where an address is, the AS behind it, whether it's a Tor exit, a relay or anycast, and its hostname. The address's company and its abuse contact are a free key's full answers' or a paid plan's, and a free key answers every field on its organization's first lookups each UTC day, then raises `quota_exceeded` ([below](#when-your-lookups-are-used-up)).
 
 ```go
 client, err := internetdata.New()
@@ -40,7 +40,7 @@ fmt.Println(result.IsTor)              // false
 
 ### With an API key
 
-A paid plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, and the whois record. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, and the whois record. A free key answers every field on its organization's first lookups each UTC day, then raises `quota_exceeded`. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```go
 client, err := internetdata.New(internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY")))
@@ -51,10 +51,27 @@ fmt.Println(internetdata.BoolValue(result.IsVpn))   // true, on a paid plan
 if vpn := result.Vpn; vpn != nil {
     fmt.Println(vpn.ProviderName)       // Mullvad, on a paid plan
 }
-if bot := result.Bot; bot != nil && result.IsBot {
+if bot := result.Bot; bot != nil && internetdata.BoolValue(result.IsBot) {
     fmt.Println(*bot.Agents)            // [Googlebot] for a crawler's address, on a paid plan
 }
 ```
+
+### When your lookups are used up
+
+Once your organization's lookups with every field are used up (a free key's for the UTC day, a paid key's quota or overage cap), the API keeps answering your key with the basics and `cap_reached: true`. The library never hands that back as a full answer, which would let your program run on without the fields it was built on: the call returns a `*internetdata.CappedError` instead, `quota_exceeded` with status 200, never retried, whose message is `this organization's lookups with every field are used up; this answer has the basics`. Catching it is the one way to carry on, and no option turns it off. `Result` holds the basics:
+
+```go
+result, err := client.Lookup(ctx, "146.70.116.130")
+var capped *internetdata.CappedError[internetdata.Result]
+if errors.As(err, &capped) {
+    // quota_exceeded: this answer has the basics.
+    fmt.Println(capped.Result.Location.Country)   // AT
+} else if err != nil {
+    log.Fatal(err)
+}
+```
+
+The error unwraps to an `*internetdata.Error`, so `errors.As` into one finds `Kind == KindQuotaExceeded` too. `Lookup`, `MyIP` and a batch's entries carry a `CappedError[Result]`, `LookupASN` a `CappedError[AsnLookupResponse]` and `LookupDomain` a `CappedError[DomainLookupResponse]`. A private or reserved address and a lookup without a key never raise it. A capped answer is cached for a minute at most, and each lookup it answers raises again: a busy address costs one request a minute.
 
 ### An AS or a domain
 
@@ -105,7 +122,7 @@ for ip, result := range results {
 }
 ```
 
-Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own.
+Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address answered with the basics because your lookups are used up carries a `*internetdata.CappedError[internetdata.Result]` as its `Err`, holding that answer, and the batch still returns.
 
 Pass as many addresses as you like; splitting them into chunks is the library's job. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
@@ -195,7 +212,7 @@ if errors.As(err, &apiErr) {
 
 `Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A lookup's `Message` is the API's explanation. A database call's is its `rc`, which is what separates two refusals that share a status: `NOT_LICENSED` means buy it, `LICENSE_EXPIRED` means renew it, and `IP_NOT_ALLOWED` means the call came from an address the key or its organization does not allow, and all three are `403`.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`. The library retries rate limits for you, but never `quota_exceeded`. A lookup without a key from an address that has used the day's allowance is answered a 429 without `Retry-After`: its `Message` says where to get a free key, and a key, or the next UTC day, is the way out. A paid key past its overage cap gets `CapReached` instead.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`. The library retries rate limits for you, but never `quota_exceeded`. A lookup without a key from an address that has used the day's allowance is answered a 429 without `Retry-After`: its `Message` says where to get a free key, and a key, or the next UTC day, is the way out. An answer with `cap_reached: true` raises `quota_exceeded` too, with status 200 and the answer in a `*internetdata.CappedError`: [above](#when-your-lookups-are-used-up).
 
 ### Databases
 
@@ -361,13 +378,13 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a lookup without a key and a free key's lookups past its full answers for the day get, leave out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record; a free key's answer carries `TrialExpired`, true once its organization's full answers for the day are used and the answer has the basics. A paid key's carries `CapReached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. A `nil` pointer means "not in your plan", not "checked, and no". The eight service flags, `Asn.Type`, `Company` and `Abuse` keep the plain `bool`, `string` and struct types they had, until the next major, so in the basics they read `false`, empty and as a struct with every member empty (`result.Company.Name` is `""`), which is "not in your plan" as well; the `middleware` package reads them as absent.
+Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a lookup without a key gets, and the basics a capped answer carries in its `CappedError`, leave out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record. A `nil` pointer means "not in this answer", not "checked, and no": each of those reads `nil` when the answer leaves it out, never `false`, `""` or an empty struct. An answer to a key carries `CapReached`, false while it has every field.
 
 ```go
 internetdata.BoolValue(result.IsVpn)        // when you only want the flag
-result.IsVpn == nil                         // in the basics: not in your plan
-internetdata.BoolValue(result.TrialExpired) // a free key's full answers for the day are used
-internetdata.BoolValue(result.CapReached)   // a paid key is past its overage cap
+result.IsVpn == nil                         // in the basics: not in this answer
+result.Company == nil                       // the company is a full answer's
+internetdata.BoolValue(result.CapReached)   // false on any answer a lookup returns
 ```
 
 ## Other Libraries
