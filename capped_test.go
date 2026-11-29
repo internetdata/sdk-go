@@ -8,6 +8,7 @@ package internetdata
 import (
 	"errors"
 	"net/http"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -113,7 +114,11 @@ func TestALookupAwaitingABatchEntryThatIsCappedRaises(t *testing.T) {
 			t.Errorf("batch = %+v, want the capped entry raising and the other answered", got)
 		}
 	})
-	time.Sleep(30 * time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); stub.count() == 0; runtime.Gosched() {
+		if time.Now().After(deadline) {
+			t.Fatal("the batch's request never reached the origin")
+		}
+	}
 	_, err := client.Lookup(t.Context(), "9.9.9.9")
 	if _, ok := cappedResultOf[Result](err); !ok {
 		t.Errorf("Lookup = %v, want quota_exceeded carrying the answer", err)
