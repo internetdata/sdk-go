@@ -18,6 +18,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountCredentialKind.
+const (
+	Apikey AccountCredentialKind = "apikey"
+	Oauth  AccountCredentialKind = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the AccountCredentialKind enum.
+func (e AccountCredentialKind) Valid() bool {
+	switch e {
+	case Apikey:
+		return true
+	case Oauth:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatabaseLicenseType.
 const (
 	Evaluation   DatabaseLicenseType = "evaluation"
@@ -238,11 +256,50 @@ type AccountCreatedApikey struct {
 	Rc        string  `json:"rc"`
 }
 
+// AccountCredential The kind of credential that made the call.
+type AccountCredential struct {
+	// ID The key's ID for an API key; null for a token.
+	ID   *openapi_types.UUID   `json:"id"`
+	Kind AccountCredentialKind `json:"kind"`
+}
+
+// AccountCredentialKind defines model for AccountCredential.Kind.
+type AccountCredentialKind string
+
 // AccountOrg defines model for AccountOrg.
 type AccountOrg struct {
 	Created *time.Time         `json:"created,omitempty"`
 	ID      openapi_types.UUID `json:"id"`
 	Name    *string            `json:"name,omitempty"`
+}
+
+// AccountOrgMember defines model for AccountOrgMember.
+type AccountOrgMember struct {
+	// Created When they joined the organization.
+	Created time.Time `json:"created"`
+
+	// Email The member's primary address.
+	Email    *openapi_types.Email `json:"email,omitempty"`
+	Fullname *string              `json:"fullname,omitempty"`
+
+	// IsOwner Whether they own the organization.
+	IsOwner *bool `json:"is_owner,omitempty"`
+
+	// MemberID The membership itself, distinct from the person's account.
+	MemberID openapi_types.UUID `json:"member_id"`
+
+	// Roles The member's roles in this organization.
+	Roles []string `json:"roles"`
+
+	// UserID The member's account.
+	UserID openapi_types.UUID `json:"user_id"`
+}
+
+// AccountOrgMembers defines model for AccountOrgMembers.
+type AccountOrgMembers struct {
+	// Members Every member of the organization, the longest-standing first.
+	Members []AccountOrgMember `json:"members"`
+	Rc      string             `json:"rc"`
 }
 
 // AccountOrgRef defines model for AccountOrgRef.
@@ -1154,8 +1211,10 @@ type HostedDomains struct {
 
 // Identity defines model for Identity.
 type Identity struct {
-	Org AccountOrgRef `json:"org"`
-	Rc  string        `json:"rc"`
+	// Credential The kind of credential that made the call.
+	Credential *AccountCredential `json:"credential,omitempty"`
+	Org        AccountOrgRef      `json:"org"`
+	Rc         string             `json:"rc"`
 
 	// Scopes What this credential may do right now.
 	Scopes []string    `json:"scopes"`
@@ -2106,10 +2165,9 @@ type ClientInterface interface {
 	// The identity behind this credential: what it is, the organization it is
 	// scoped to, and the scopes it currently holds.
 	//
-	// `user` is present for an OAuth token and absent for an API key, which
-	// has an organization but no person behind it. `credential.kind` says
-	// which you are holding, so a client can branch without guessing from a
-	// missing field.
+	// `user` is the person the token acts for, and `credential.kind` reads
+	// `oauth`. An API key holds no account-management scope, so this
+	// endpoint answers a key with `403` rather than an identity.
 	//
 	// Narrower than what the console shows its own user on purpose: an
 	// integration needs a name to display and an organization to address, not
@@ -2628,10 +2686,9 @@ func (c *Client) AccountRotateApikey(ctx context.Context, id ApikeyIDParam, reqE
 // The identity behind this credential: what it is, the organization it is
 // scoped to, and the scopes it currently holds.
 //
-// `user` is present for an OAuth token and absent for an API key, which
-// has an organization but no person behind it. `credential.kind` says
-// which you are holding, so a client can branch without guessing from a
-// missing field.
+// `user` is the person the token acts for, and `credential.kind` reads
+// `oauth`. An API key holds no account-management scope, so this
+// endpoint answers a key with `403` rather than an identity.
 //
 // Narrower than what the console shows its own user on purpose: an
 // integration needs a name to display and an organization to address, not
@@ -4419,10 +4476,9 @@ type ClientWithResponsesInterface interface {
 	// The identity behind this credential: what it is, the organization it is
 	// scoped to, and the scopes it currently holds.
 	//
-	// `user` is present for an OAuth token and absent for an API key, which
-	// has an organization but no person behind it. `credential.kind` says
-	// which you are holding, so a client can branch without guessing from a
-	// missing field.
+	// `user` is the person the token acts for, and `credential.kind` reads
+	// `oauth`. An API key holds no account-management scope, so this
+	// endpoint answers a key with `403` rather than an identity.
 	//
 	// Narrower than what the console shows its own user on purpose: an
 	// integration needs a name to display and an organization to address, not
@@ -5302,7 +5358,7 @@ type AccountOrgMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *AccountRc
+	JSON200 *AccountOrgMembers
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *AccountUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -5310,7 +5366,7 @@ type AccountOrgMembersResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AccountOrgMembersResponse) GetJSON200() *AccountRc {
+func (r AccountOrgMembersResponse) GetJSON200() *AccountOrgMembers {
 	return r.JSON200
 }
 
@@ -6528,10 +6584,9 @@ func (c *ClientWithResponses) AccountRotateApikeyWithResponse(ctx context.Contex
 // The identity behind this credential: what it is, the organization it is
 // scoped to, and the scopes it currently holds.
 //
-// `user` is present for an OAuth token and absent for an API key, which
-// has an organization but no person behind it. `credential.kind` says
-// which you are holding, so a client can branch without guessing from a
-// missing field.
+// `user` is the person the token acts for, and `credential.kind` reads
+// `oauth`. An API key holds no account-management scope, so this
+// endpoint answers a key with `403` rather than an identity.
 //
 // Narrower than what the console shows its own user on purpose: an
 // integration needs a name to display and an organization to address, not
@@ -7424,7 +7479,7 @@ func ParseAccountOrgMembersResponse(rsp *http.Response) (*AccountOrgMembersRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AccountRc
+		var dest AccountOrgMembers
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
