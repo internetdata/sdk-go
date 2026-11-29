@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 2.21.0 - 2026-11-29
+
+### Fixes
+
+- Read an answer without company or abuse, each reading empty ([`52b0624`](https://github.com/internetdata/sdk-go/commit/52b062436b84084fb1c236ffc38509424855b3b5))
+- README: what a lookup without a key answers ([`71d05da`](https://github.com/internetdata/sdk-go/commit/71d05da18a1bf633c26734bbd916c885f9d46735))
+
 ## 2.20.1 - 2026-11-28
 
 ### Fixes
