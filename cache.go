@@ -11,12 +11,13 @@ import (
 // goroutine, and the process with it, after New returned.
 const minCacheTTL = 100 * time.Nanosecond
 
-// reducedTTL is the longest a spent trial's or a reached cap's answer is cached.
+// reducedTTL is the longest an answer with trial_expired or cap_reached true is cached.
 const reducedTTL = time.Minute
 
 // answerCache holds each address's answer for the client's TTL. A reduced answer,
-// a spent trial's or a reached cap's, can change as soon as the organization's
-// plan or cap does, so it stays a minute at most. It is still cached, or a busy
+// one with trial_expired or cap_reached true, can change as soon as the
+// organization's day of full answers, its plan or its cap does, so it stays a
+// minute at most. It is still cached, or a busy
 // process would send every repeat of an address to the API.
 //
 // An answer is held under the address and the user agent sent with it: one

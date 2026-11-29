@@ -21,7 +21,7 @@ import internetdata "github.com/internetdata/sdk-go/v2"
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers where an address is, the AS and company behind it, its abuse contact, and whether it's a Tor exit, a relay or anycast, with no daily or monthly cap.
+**No API key needed to try it.** A lookup without a key answers the basics: where an address is, the AS behind it, whether it's a Tor exit, a relay or anycast, and its hostname. The address's company and its abuse contact are a free key's full answers' or a paid plan's, and a free key answers every field on its organization's first lookups each UTC day, then the basics.
 
 ```go
 client, err := internetdata.New()
@@ -40,7 +40,7 @@ fmt.Println(result.IsTor)              // false
 
 ### With an API key
 
-A paid plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, and the whois record. A free account tries every field. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, and the whois record. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```go
 client, err := internetdata.New(internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY")))
@@ -120,7 +120,7 @@ Every request names the SDK in its `User-Agent`, `internetdata-go/<version>`, ob
 
 ### A visitor's user agent
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan or the trial) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
+Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan or a free key's full answers) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
 
 ```go
 result, err := client.Lookup(ctx, ip, internetdata.UserAgent(r.UserAgent()))
@@ -133,7 +133,7 @@ results, err := client.LookupBatch(ctx, ips, internetdata.UserAgents(map[string]
 }))
 ```
 
-The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil on Unlimited, on a free key past its trial, and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
+The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil in the basics, a lookup without a key's and a free key's past its full answers for the day, and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
 
 ### Caching
 
@@ -195,7 +195,7 @@ if errors.As(err, &apiErr) {
 
 `Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A lookup's `Message` is the API's explanation. A database call's is its `rc`, which is what separates two refusals that share a status: `NOT_LICENSED` means buy it, `LICENSE_EXPIRED` means renew it, and `IP_NOT_ALLOWED` means the call came from an address the key or its organization does not allow, and all three are `403`.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`. The library retries rate limits for you, but never `quota_exceeded`. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a paid key past its overage cap gets `CapReached` instead.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`. The library retries rate limits for you, but never `quota_exceeded`. A lookup without a key from an address that has used the day's allowance is answered a 429 without `Retry-After`: its `Message` says where to get a free key, and a key, or the next UTC day, is the way out. A paid key past its overage cap gets `CapReached` instead.
 
 ### Databases
 
@@ -361,12 +361,12 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Beyond the members every plan answers, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. Unlimited leaves out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the detail behind each flag but Tor's and relay's, and the whois record; a free-plan key's answer carries `TrialExpired`, true once its trial is spent. A paid key's carries `CapReached`, true once its organization's overage cap is reached, when the answer has Unlimited's fields and isn't billed. A `nil` pointer means "not in your plan", not "checked, and no". The eight service flags and `Asn.Type` keep the plain `bool` and `string` they had, until the next major, so on Unlimited they read `false` and empty, which is "not in your plan" as well; the `middleware` package reads them as absent.
+Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a lookup without a key and a free key's lookups past its full answers for the day get, leave out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record; a free key's answer carries `TrialExpired`, true once its organization's full answers for the day are used and the answer has the basics. A paid key's carries `CapReached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. A `nil` pointer means "not in your plan", not "checked, and no". The eight service flags, `Asn.Type`, `Company` and `Abuse` keep the plain `bool`, `string` and struct types they had, until the next major, so in the basics they read `false`, empty and as a struct with every member empty (`result.Company.Name` is `""`), which is "not in your plan" as well; the `middleware` package reads them as absent.
 
 ```go
 internetdata.BoolValue(result.IsVpn)        // when you only want the flag
-result.IsVpn == nil                         // on Unlimited: not in your plan
-internetdata.BoolValue(result.TrialExpired) // a free-plan key's trial is spent
+result.IsVpn == nil                         // in the basics: not in your plan
+internetdata.BoolValue(result.TrialExpired) // a free key's full answers for the day are used
 internetdata.BoolValue(result.CapReached)   // a paid key is past its overage cap
 ```
 

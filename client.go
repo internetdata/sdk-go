@@ -2,8 +2,9 @@
 // API: what every InternetData database says about an IP address, an AS or a
 // domain, and the licensed databases themselves, downloaded as CSV.GZ or MMDB.
 //
-// Start with New and Client.Lookup. No API key is needed: without one a lookup
-// is on Unlimited, the free plan, with no daily or monthly cap. A batch needs a
+// Start with New and Client.Lookup. No API key is needed to try it: without one
+// a lookup answers the basics, and a free key answers every field on its
+// organization's first lookups each UTC day, then the basics. A batch needs a
 // paid plan, and Client.Database a key carrying the db.download scope.
 package internetdata
 
@@ -746,9 +747,9 @@ func Timeout(d time.Duration) LookupOption {
 }
 
 // UserAgent sends the User-Agent header of the request you are deciding on with
-// this call. With every field, on a paid plan or the trial, the answer then
-// carries UserAgent: the agent it names, and whether this address bears that
-// out. Unlimited never answers one. An empty agent is none; a long one is sent
+// this call. With every field, on a paid plan or a free key's full answers, the
+// answer then carries UserAgent: the agent it names, and whether this address
+// bears that out. The basics never carry one. An empty agent is none; a long one is sent
 // whole, and the API reads its first 1024 characters.
 //
 // On a batch it is every address's agent, except one UserAgents names.
