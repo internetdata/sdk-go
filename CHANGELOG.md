@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Move the module path to /v3 ([`d9f49a3`](https://github.com/internetdata/sdk-go/commit/d9f49a37fd9ed0b39aaab358d55467403ea331c1))
+- A capped answer raises quota_exceeded; absent members read nil ([`bd24ba9`](https://github.com/internetdata/sdk-go/commit/bd24ba96f3356f2e6abc0d015d6f83b69479371d))
+- Spec 2026.11.29: `TrialExpired` is gone, and `CapReached` is on every answer to a key, so the one-minute cache cap keys on it alone ([`bd24ba9`](https://github.com/internetdata/sdk-go/commit/bd24ba96f3356f2e6abc0d015d6f83b69479371d))
+- Middleware: a capped lookup fails open with nothing attached, `FailClosed` refuses it, and it logs at error level, naming quota_exceeded, at most once a minute ([`bd24ba9`](https://github.com/internetdata/sdk-go/commit/bd24ba96f3356f2e6abc0d015d6f83b69479371d))
+
 ## 2.21.0 - 2026-11-29
 
 ### Fixes
