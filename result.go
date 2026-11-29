@@ -81,7 +81,8 @@ const (
 // not check", so nil and false are genuinely different answers: nil is "not in
 // your plan", false is "checked, and no". BoolValue collapses the two for
 // callers who only want to know whether an address is flagged. The same holds
-// inside a shared object, so Location.City is nil on Unlimited.
+// inside a shared object, so Location.City is nil in the basics, the answer a
+// lookup without a key gets.
 //
 // A detail object that is present but empty means the flag above it is false. A
 // populated one always carries every one of its keys, empty values included.
@@ -89,10 +90,13 @@ const (
 // itself.
 //
 // IsBot, IsCarrier, IsSatellite, IsSSH, IsSMTP, IsWeb, IsDNSResolver and
-// IsBittorrent, on a paid plan or the trial, and Asn.Type with them, keep the
-// non-optional types they had until the next major: on Unlimited they read
-// false, and "" for the type, which is absent as well, though never nil. The
-// middleware package reads them as absent.
+// IsBittorrent, on a paid plan or a free key's full answers, and Asn.Type with
+// them, keep the non-optional types they had until the next major: in the
+// basics they read false, and "" for the type, which is absent as well, though
+// never nil. Company and Abuse, a free key's full answers' or a paid plan's too,
+// keep their struct types the same way: in the basics each reads as the struct
+// with every member empty, so Company.Name is "". The middleware package reads
+// all of them as absent.
 type Result struct {
 	// The answer as it was served, with the wire's own optionality intact. Its
 	// fields are promoted, so r.IsTor and r.Location read straight off the

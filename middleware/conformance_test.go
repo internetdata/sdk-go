@@ -72,10 +72,10 @@ func TestCorpusRefusesAConditionThatConstrainsNothing(t *testing.T) {
 }
 
 // An upper bound is met by a zero, so only it tells an absent member from its
-// zero value: Unlimited's answer carries no latitude and no resproxy, and no
+// zero value: the basics carry no latitude and no resproxy, and no
 // is_bot, which reads false.
 func TestAnUpperBoundOnAMemberTheAnswerDoesNotCarryNeverMatches(t *testing.T) {
-	body, err := json.Marshal(unlimitedAnswer(t))
+	body, err := json.Marshal(freeAnswer(t))
 	if err != nil {
 		t.Fatalf("marshalling the answer: %v", err)
 	}

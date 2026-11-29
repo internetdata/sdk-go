@@ -18,6 +18,16 @@
 # and the held ones read false and empty then. Drop the actions when the spec
 # requires them again, and this file at v3.
 #
+# Spec 2026.11.28 made company and abuse optional (the free plan's basics carry
+# neither); generated as served, each would become a *Company and an
+# *AbuseContact, so every caller that reads r.Company.Name would stop compiling.
+# They are put back in required like the eight flags, so each keeps its struct
+# type and an answer without one reads the type's zero value; the decoder
+# accepts the answer without them (heldOptional, decode.go), still checks a
+# present object's own required members, and the middleware package reads the
+# absent one as absent. Drop the actions when the spec requires them again,
+# and this file at v3.
+#
 # Spec 2026.11.23 gave 23 first_seen and last_seen members format: date;
 # generated as served, each would stop being a string and become a types.Date.
 # The decoder still refuses one that is no full-date on a real day (heldDates,
@@ -37,6 +47,8 @@ actions:
       - is_web
       - is_dns_resolver
       - is_bittorrent
+      - company
+      - abuse
   - target: $.components.schemas.Asn.required
     update:
       - type

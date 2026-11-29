@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,9 +22,10 @@ func jsonOf(t *testing.T, v any) string {
 }
 
 // An answer short of a member whose type overlay.yaml keeps required is read,
-// and the member reads false (or empty), while the paths the answer left out
-// are what the middleware package reads as absent. Every call that reads a
-// lookup says so, the batch's entries and a cached repeat included.
+// and the member reads false (or empty, or as a struct with every member empty),
+// while the paths the answer left out are what the middleware package reads as
+// absent. Every call that reads a lookup says so, the batch's entries and a
+// cached repeat included.
 func TestAnAnswerWithoutAHeldMemberIsReadAndItReadsFalse(t *testing.T) {
 	whole := func() map[string]any {
 		answer := answerAbout("45.83.91.1", nil)
@@ -32,28 +34,35 @@ func TestAnAnswerWithoutAHeldMemberIsReadAndItReadsFalse(t *testing.T) {
 		}
 		answer["asn"] = map[string]any{"asn": 9009, "name": "M247 Europe SRL", "domain": "m247global.com",
 			"type": "hosting", "prefix": "45.83.91.0/24", "country": "RO", "rpki_status": "valid"}
+		answer["company"] = map[string]any{"name": "M247 LTD Vienna Infrastructure", "domain": "m247.ro"}
+		answer["abuse"] = map[string]any{"email": "abuse@m247.ro"}
 		return answer
 	}
-	without := func(flags []string, asnType bool) map[string]any {
+	without := func(members []string, asnType bool) map[string]any {
 		answer := whole()
-		for _, flag := range flags {
-			delete(answer, flag)
+		for _, member := range members {
+			delete(answer, member)
 		}
 		if asnType {
 			delete(answer["asn"].(map[string]any), "type")
 		}
 		return answer
 	}
+	everyone := append(append(slices.Clone(heldAtTheirPublicType), heldObjects...), heldAsnType)
 	cases := map[string]struct {
 		answer map[string]any
 		left   []string
 	}{
-		"nothing absent":        {whole(), nil},
-		"every flag absent":     {without(heldAtTheirPublicType, false), heldAtTheirPublicType},
-		"the AS's type absent":  {without(nil, true), []string{heldAsnType}},
-		"all nine absent":       {without(heldAtTheirPublicType, true), append(slices.Clone(heldAtTheirPublicType), heldAsnType)},
+		"nothing absent":           {whole(), nil},
+		"every flag absent":        {without(heldAtTheirPublicType, false), heldAtTheirPublicType},
+		"the AS's type absent":     {without(nil, true), []string{heldAsnType}},
+		"the company absent":       {without([]string{"company"}, false), []string{"company"}},
+		"the abuse contact absent": {without([]string{"abuse"}, false), []string{"abuse"}},
+		"both objects absent":      {without(heldObjects, false), heldObjects},
+		"all eleven absent": {without(append(slices.Clone(heldAtTheirPublicType), heldObjects...), true),
+			everyone},
 		"one flag absent":       {without([]string{"is_ssh"}, false), []string{"is_ssh"}},
-		"Unlimited's own shape": {answerAbout("45.83.91.1", nil), append(slices.Clone(heldAtTheirPublicType), heldAsnType)},
+		"the basics' own shape": {answerAbout("45.83.91.1", nil), everyone},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -129,6 +138,19 @@ func assertHeldRead(t *testing.T, call string, result *Result, served map[string
 			t.Errorf("%s: asn.type read %q, want %q", call, result.Asn.Type, wantType)
 		}
 	}
+	company, _ := served["company"].(map[string]any)
+	if got := (Company{Name: stringOf(company["name"]), Domain: stringOf(company["domain"])}); result.Company != got {
+		t.Errorf("%s: company read %+v, want %+v", call, result.Company, got)
+	}
+	abuse, _ := served["abuse"].(map[string]any)
+	if got := (AbuseContact{Email: stringOf(abuse["email"])}); result.Abuse != got {
+		t.Errorf("%s: abuse read %+v, want %+v", call, result.Abuse, got)
+	}
+}
+
+func stringOf(value any) string {
+	text, _ := value.(string)
+	return text
 }
 
 // A held member that is present is refused as any required member is: the wrong
@@ -155,6 +177,21 @@ func TestAHeldMemberPresentButNotWellFormedIsStillRefused(t *testing.T) {
 			name   string
 			answer map[string]any
 		}{fmt.Sprintf("asn.type %v", value), answerAbout("45.83.91.1", map[string]any{"asn": asn(value)})})
+	}
+	// A held object that is present is a company or an abuse contact: null, no
+	// object, or an object short of its own required members is refused.
+	for object, shorts := range map[string][]any{
+		"company": {map[string]any{}, map[string]any{"name": "M247 LTD"}, map[string]any{"domain": "m247.ro"},
+			map[string]any{"name": nil, "domain": "m247.ro"}, map[string]any{"name": "M247 LTD", "domain": 7}},
+		"abuse": {map[string]any{}, map[string]any{"email": nil}, map[string]any{"email": 7},
+			map[string]any{"email": "abuse@m247.ro", "validated": "yes"}},
+	} {
+		for _, value := range append([]any{"x", 1, nil, true, []any{}}, shorts...) {
+			cases = append(cases, struct {
+				name   string
+				answer map[string]any
+			}{fmt.Sprintf("%s %v", object, value), answerAbout("45.83.91.1", map[string]any{object: value})})
+		}
 	}
 	good := jsonOf(t, answerAbout("45.83.91.2", nil))
 	for _, c := range cases {
@@ -196,7 +233,8 @@ func TestADomainsHostingAsnWithoutATypeIsRead(t *testing.T) {
 }
 
 // heldOptional lists what overlay.yaml puts back into required, no more and no
-// fewer, so a member held in one place and not the other fails here.
+// fewer, so a member held in one place and not the other fails here, and each
+// stays the value type it had: never a pointer.
 func TestHeldOptionalIsWhatOverlayYamlPutsBackIntoRequired(t *testing.T) {
 	overlay, err := os.ReadFile("overlay.yaml")
 	if err != nil {
@@ -220,6 +258,12 @@ func TestHeldOptionalIsWhatOverlayYamlPutsBackIntoRequired(t *testing.T) {
 		}
 		if !slices.Equal(put, held) {
 			t.Errorf("overlay.yaml puts %v back into %s.required, heldOptional holds %v", put, schema, held)
+		}
+		for _, name := range put {
+			field, ok := fieldByWire(reflect.TypeOf(typ), name)
+			if !ok || field.Type.Kind() == reflect.Pointer {
+				t.Errorf("%s.%s is %v, want the value type it had before it was optional", schema, name, field.Type)
+			}
 		}
 	}
 }

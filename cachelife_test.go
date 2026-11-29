@@ -1,6 +1,6 @@
-// A spent trial's or a reached cap's answer can change as soon as the
-// organization's plan or cap does, so it is cached for a minute at most rather
-// than for the client's TTL.
+// An answer with trial_expired or cap_reached true can change as soon as the
+// organization's day of full answers, its plan or its cap does, so it is cached
+// for a minute at most rather than for the client's TTL.
 
 package internetdata
 

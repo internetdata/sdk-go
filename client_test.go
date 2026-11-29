@@ -641,8 +641,8 @@ func TestEveryTrailingSlashOnTheBaseURLIsDropped(t *testing.T) {
 		t.Run(suffix, func(t *testing.T) {
 			routes := okRoutes("8.8.8.8", "9.9.9.9")
 			routes["myip"] = stubRoute{body: answerAbout("8.8.4.4", nil)}
-			routes["asn/9009"] = stubRoute{body: corpusBody("asn-unlimited-answer")}
-			routes["domain/example.com"] = stubRoute{body: corpusBody("domain-unlimited-answer")}
+			routes["asn/9009"] = stubRoute{body: corpusBody("asn-free-answer")}
+			routes["domain/example.com"] = stubRoute{body: corpusBody("domain-free-answer")}
 			routes[pathList] = stubRoute{body: catalog("bogon_ip")}
 			routes[pathDownload] = stubRoute{
 				status:  http.StatusFound,

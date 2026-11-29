@@ -396,8 +396,8 @@ func TestTheAsDomainAndEntitlementCallsRefuseAUserAgent(t *testing.T) {
 // An empty agent is none, on these calls as on a lookup.
 func TestTheAsDomainAndEntitlementCallsTakeAnEmptyUserAgent(t *testing.T) {
 	routes := map[string]stubRoute{
-		"asn/9009":           {body: corpusBody("asn-unlimited-answer")},
-		"domain/example.com": {body: corpusBody("domain-unlimited-answer")},
+		"asn/9009":           {body: corpusBody("asn-free-answer")},
+		"domain/example.com": {body: corpusBody("domain-free-answer")},
 	}
 	client := newTestClient(t, newStub(routes), WithAPIKey("k"))
 	if _, err := client.LookupASN(context.Background(), 9009, UserAgent("")); err != nil {

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -52,7 +53,7 @@ func TestNewRefusesANegativeRetryCount(t *testing.T) {
 
 func TestNewSendsToTheBaseURL(t *testing.T) {
 	var requests atomic.Int32
-	origin := serving(t, unlimitedAnswer(t), &requests)
+	origin := serving(t, freeAnswer(t), &requests)
 	core, err := middleware.New(middleware.Options[string]{APIKey: "key", BaseURL: origin.URL}, selectorOf(publicIP))
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -75,10 +76,10 @@ func TestNewRefusesABaseURLWithNoScheme(t *testing.T) {
 	}
 }
 
-// A bare mount attaches the record, and a country condition refuses on
-// Unlimited's answer, which every keyless lookup gets.
-func TestACountryConditionBlocksOnUnlimitedsAnswerAndAnotherCountryPasses(t *testing.T) {
-	origin := serving(t, unlimitedAnswer(t), nil)
+// A bare mount attaches the record, and a country condition refuses on the
+// basics, which every keyless lookup gets.
+func TestACountryConditionBlocksOnTheBasicsAndAnotherCountryPasses(t *testing.T) {
+	origin := serving(t, freeAnswer(t), nil)
 	for country, blocked := range map[string]bool{"AT": true, "DE": false} {
 		core, err := middleware.New(middleware.Options[string]{
 			BaseURL:        origin.URL,
@@ -92,7 +93,7 @@ func TestACountryConditionBlocksOnUnlimitedsAnswerAndAnotherCountryPasses(t *tes
 			t.Fatalf("Evaluate: %v, %v", err, lookup.Err)
 		}
 		if lookup.Result.Location.Country != "AT" || lookup.Result.Asn.Asn != 9009 {
-			t.Errorf("attached %+v, want Unlimited's answer about AS9009 in Austria", lookup.Result.Location)
+			t.Errorf("attached %+v, want the basics about AS9009 in Austria", lookup.Result.Location)
 		}
 		if lookup.Blocked != blocked {
 			t.Errorf("country %s: Blocked = %v, want %v", country, lookup.Blocked, blocked)
@@ -101,10 +102,10 @@ func TestACountryConditionBlocksOnUnlimitedsAnswerAndAnotherCountryPasses(t *tes
 }
 
 // location is on every plan and its city is not, so a city condition on
-// Unlimited can never fire: it is reported by its path, not passed over because
+// the basics can never fire: it is reported by its path, not passed over because
 // location itself was served.
 func TestAPaidMemberInsideAnObjectEveryPlanGetsIsWarnedAboutByItsPath(t *testing.T) {
-	origin := serving(t, unlimitedAnswer(t), nil)
+	origin := serving(t, freeAnswer(t), nil)
 	var warnings strings.Builder
 	core, err := middleware.New(middleware.Options[string]{
 		BaseURL:        origin.URL,
@@ -128,10 +129,10 @@ func TestAPaidMemberInsideAnObjectEveryPlanGetsIsWarnedAboutByItsPath(t *testing
 }
 
 // is_bot is a paid plan's: a bot condition blocks a bot's address on one, and
-// on Unlimited, whose answer carries no is_bot, it is reported once and blocks
+// in the basics, which carry no is_bot, it is reported once and blocks
 // nothing, though the attached IsBot reads false there.
-func TestAnIsBotConditionBlocksABotsAddressAndIsReportedOnUnlimited(t *testing.T) {
-	for name, blocked := range map[string]bool{"paid-bot": true, "unlimited-answer": false} {
+func TestAnIsBotConditionBlocksABotsAddressAndIsReportedInTheBasics(t *testing.T) {
+	for name, blocked := range map[string]bool{"paid-bot": true, "free-answer": false} {
 		origin := serving(t, lookupBody(t, name), nil)
 		var warnings strings.Builder
 		core, err := middleware.New(middleware.Options[string]{
@@ -153,7 +154,7 @@ func TestAnIsBotConditionBlocksABotsAddressAndIsReportedOnUnlimited(t *testing.T
 			t.Errorf("%s: Blocked = %v, want %v", name, lookup.Blocked, blocked)
 		}
 		if warned := strings.Contains(warnings.String(), "is_bot"); warned == blocked {
-			t.Errorf("%s: warned = %v (%q), want a warning naming is_bot on Unlimited alone", name, warned, warnings.String())
+			t.Errorf("%s: warned = %v (%q), want a warning naming is_bot in the basics alone", name, warned, warnings.String())
 		}
 	}
 }
@@ -173,7 +174,7 @@ func TestAResultBuiltByHandHasEveryMemberServed(t *testing.T) {
 
 // The AS's type is a paid plan's too, and is reported by its path.
 func TestAnAsnTypeTheAnswerDoesNotCarryIsReportedByItsPath(t *testing.T) {
-	body := lookupBody(t, "unlimited-answer")
+	body := lookupBody(t, "free-answer")
 	asn := map[string]any{}
 	for key, value := range body["asn"].(map[string]any) {
 		if key != "type" {
@@ -206,11 +207,104 @@ func TestAnAsnTypeTheAnswerDoesNotCarryIsReportedByItsPath(t *testing.T) {
 	}
 }
 
+// The company and the abuse contact are a free key's full answers' or a paid
+// plan's, so the basics carry neither, and a term inside either is reported by
+// the object's name, never matches, and never panics, though the attached
+// Company and Abuse read as structs with every member empty. A term on the empty
+// value ("" or the empty any-of) is the one that would match a member read as
+// its zero value.
+func TestACompanyOrAbuseTermOverAnAnswerWithoutTheObjectReportsTheObject(t *testing.T) {
+	origin := serving(t, freeAnswer(t), nil)
+	client, err := internetdata.New(internetdata.WithBaseURL(origin.URL))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	result, err := client.Lookup(t.Context(), publicIP)
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	if result.Company.Name != "" || result.Company.Domain != "" || result.Abuse.Email != "" {
+		t.Fatalf("Company %+v and Abuse %+v, want every member empty", result.Company, result.Abuse)
+	}
+	for member, condition := range map[string]middleware.Conditions{
+		"company": {{"company": middleware.BlockCondition{"type": "hosting"}}},
+		"abuse":   {{"abuse": middleware.BlockCondition{"phone": middleware.Gte(0)}}},
+	} {
+		if missing := middleware.MissingMembers(condition, result); len(missing) != 1 || missing[0] != member {
+			t.Errorf("%v: MissingMembers = %v, want [%s]", condition, missing, member)
+		}
+	}
+	for _, condition := range []middleware.Conditions{
+		{{"company": middleware.BlockCondition{"name": ""}}},
+		{{"company": middleware.BlockCondition{"name": middleware.AnyOf("", "M247 LTD")}}},
+		{{"company": middleware.BlockCondition{"domain": "", "type": "hosting"}}},
+		{{"abuse": middleware.BlockCondition{"email": ""}}},
+		{{"abuse": middleware.BlockCondition{"validated": true}}},
+	} {
+		if middleware.Matches(condition, result) {
+			t.Errorf("%v matched an answer that carries no such object", condition)
+		}
+		var warnings strings.Builder
+		core, err := middleware.New(middleware.Options[string]{
+			BaseURL:        origin.URL,
+			BlockCondition: condition,
+			Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),
+		}, selectorOf(publicIP))
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		lookup, err := core.Evaluate(t.Context(), "request")
+		if err != nil || lookup.Err != nil || lookup.Blocked {
+			t.Errorf("%v: Evaluate = %+v, %v; want the answer attached and not blocked", condition, lookup, err)
+		}
+		if !strings.Contains(warnings.String(), "company") && !strings.Contains(warnings.String(), "abuse") {
+			t.Errorf("%v: warned %q, want the object named", condition, warnings.String())
+		}
+	}
+}
+
+// With the objects present a term inside them decides, and the terms the
+// answer lacks inside them are reported by their path: company.type is a paid
+// member of a company the answer holds, which no object-level report explains.
+func TestACompanyTermOverAnAnswerThatCarriesTheObjectDecidesOnIt(t *testing.T) {
+	body := freeAnswer(t)
+	body["company"] = map[string]any{"name": "M247 LTD Vienna Infrastructure", "domain": "m247.ro"}
+	body["abuse"] = map[string]any{"email": "abuse@m247.ro"}
+	origin := serving(t, body, nil)
+	client, err := internetdata.New(internetdata.WithBaseURL(origin.URL))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	result, err := client.Lookup(t.Context(), publicIP)
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	cases := []struct {
+		condition middleware.Conditions
+		blocked   bool
+		missing   []string
+	}{
+		{middleware.Conditions{{"company": middleware.BlockCondition{"domain": "m247.ro"}}}, true, nil},
+		{middleware.Conditions{{"company": middleware.BlockCondition{"name": "Other"}}}, false, nil},
+		{middleware.Conditions{{"abuse": middleware.BlockCondition{"email": "abuse@m247.ro"}}}, true, nil},
+		{middleware.Conditions{{"company": middleware.BlockCondition{"type": "hosting"}}}, false, []string{"company.type"}},
+		{middleware.Conditions{{"abuse": middleware.BlockCondition{"phone": "1"}}}, false, []string{"abuse.phone"}},
+	}
+	for _, c := range cases {
+		if got := middleware.Matches(c.condition, result); got != c.blocked {
+			t.Errorf("%v: Matches = %v, want %v", c.condition, got, c.blocked)
+		}
+		if missing := middleware.MissingMembers(c.condition, result); !slices.Equal(missing, c.missing) {
+			t.Errorf("%v: MissingMembers = %v, want %v", c.condition, missing, c.missing)
+		}
+	}
+}
+
 // The client refuses what is not an address before sending it, so a header that
 // carried something else is a failed lookup like any other: let through.
 func TestASelectorAnsweringSomethingThatIsNotAnAddressFailsOpen(t *testing.T) {
 	var requests atomic.Int32
-	origin := serving(t, unlimitedAnswer(t), &requests)
+	origin := serving(t, freeAnswer(t), &requests)
 	core, err := middleware.New(middleware.Options[string]{
 		BaseURL:        origin.URL,
 		BlockCondition: middleware.Conditions{{"is_vpn": true}},
@@ -251,11 +345,11 @@ func serving(t *testing.T, body map[string]any, requests *atomic.Int32) *httptes
 	return origin
 }
 
-// The corpus's answer on Unlimited, the free plan: a served answer needs every
+// The corpus's answer in the basics, the free plan's: a served answer needs every
 // member the spec requires, so {"ip": ...} alone is no answer here.
-func unlimitedAnswer(t *testing.T) map[string]any {
+func freeAnswer(t *testing.T) map[string]any {
 	t.Helper()
-	return lookupBody(t, "unlimited-answer")
+	return lookupBody(t, "free-answer")
 }
 
 // The body of the corpus's lookup case of that name.

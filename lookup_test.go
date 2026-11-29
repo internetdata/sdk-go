@@ -327,7 +327,7 @@ func TestALookupsSpentQuotaIsNeverRetried(t *testing.T) {
 	stub := newStub(map[string]stubRoute{
 		"9.9.9.9": {
 			status: http.StatusTooManyRequests,
-			body:   map[string]string{"error": "overage cap reached; raise or remove it in Billing"},
+			body:   map[string]string{"error": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"},
 		},
 	})
 	client := newTestClient(t, stub, WithoutCache(), WithRetries(5))
@@ -346,7 +346,7 @@ func TestALookupsRateLimitIsRetriedAfterTheServerSuppliedWait(t *testing.T) {
 	stub := newStub(map[string]stubRoute{
 		"9.9.9.9": {
 			status:  http.StatusTooManyRequests,
-			body:    map[string]string{"error": "rate limit for Unlimited lookups exceeded"},
+			body:    map[string]string{"error": "rate limit for free lookups exceeded; retry shortly, or use a paid plan"},
 			headers: map[string]string{"Retry-After": "1"},
 		},
 	})
@@ -596,8 +596,8 @@ func TestEveryLookupIsServedFromTheBaseURL(t *testing.T) {
 	answers := map[string]any{
 		"/8.8.8.8":            answerAbout("8.8.8.8", nil),
 		"/myip":               answerAbout("203.0.113.9", nil),
-		"/asn/9009":           corpusBody("asn-unlimited-answer"),
-		"/domain/example.com": corpusBody("domain-unlimited-answer"),
+		"/asn/9009":           corpusBody("asn-free-answer"),
+		"/domain/example.com": corpusBody("domain-free-answer"),
 		"/api/v1/entitlement": entitlementAnswer,
 		"/batch": map[string]any{
 			"results": map[string]any{"9.9.9.9": answerAbout("9.9.9.9", nil)}, "errors": map[string]any{},
@@ -651,9 +651,9 @@ func refuseElsewhere(origin string) roundTripFunc {
 // path-escaped; the API normalizes both.
 func TestAnASAndADomainAreSentAsGiven(t *testing.T) {
 	stub := newStub(map[string]stubRoute{
-		"asn/4294967295":     {body: corpusBody("asn-unlimited-answer")},
-		"domain/bücher.de":   {body: corpusBody("domain-unlimited-answer")},
-		"domain/EXAMPLE.com": {body: corpusBody("domain-unlimited-answer")},
+		"asn/4294967295":     {body: corpusBody("asn-free-answer")},
+		"domain/bücher.de":   {body: corpusBody("domain-free-answer")},
+		"domain/EXAMPLE.com": {body: corpusBody("domain-free-answer")},
 	})
 	client := newTestClient(t, stub)
 
@@ -683,8 +683,8 @@ func TestAnASAndADomainAreSentAsGiven(t *testing.T) {
 // twice is asked twice.
 func TestAnASOrADomainIsNeverCached(t *testing.T) {
 	stub := newStub(map[string]stubRoute{
-		"asn/9009":           {body: corpusBody("asn-unlimited-answer")},
-		"domain/example.com": {body: corpusBody("domain-unlimited-answer")},
+		"asn/9009":           {body: corpusBody("asn-free-answer")},
+		"domain/example.com": {body: corpusBody("domain-free-answer")},
 	})
 	client := newTestClient(t, stub)
 

@@ -100,14 +100,17 @@ var (
 )
 
 // The members the spec does not require that overlay.yaml keeps required, so a
-// v2 minor keeps their public types, by the Go type holding them: Unlimited's
-// answer carries none of the eight flags or the AS's type, and each reads false
-// or empty then. An answer without one is read; a member present is checked as
-// any other, and is refused as a string, a number or null.
+// v2 minor keeps their public types, by the Go type holding them: the free
+// plan's basics carry none of the eight flags, the AS's type, the company or the
+// abuse contact, and each reads false, empty or as a struct of empty members
+// then. An answer without one is read; a member present is checked as any
+// other, and is refused as a string, a number or null, and a present company or
+// abuse contact still holds its own required members.
 var heldOptional = map[reflect.Type][]string{
 	reflect.TypeFor[LookupResponse](): {
 		"is_bot", "is_carrier", "is_satellite", "is_ssh",
 		"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent",
+		"company", "abuse",
 	},
 	reflect.TypeFor[Asn](): {"type"},
 }

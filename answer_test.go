@@ -158,9 +158,11 @@ func TestAnUnreadable2xxIsARetriedServerErrorCarryingItsStatus(t *testing.T) {
 
 // A member the spec requires, sent as null, missing or of the wrong type, makes
 // the answer unreadable, and so does an object served short of one, a whois
-// record or an AS prefix. json.Unmarshal would read each as a zero value.
+// record, an AS prefix or a company's domain. json.Unmarshal would read each as
+// a zero value. The company and the abuse contact are no longer required whole:
+// an answer without either is read, and one with either is held to its members.
 func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
-	unlimited := func(members map[string]any) string {
+	basics := func(members map[string]any) string {
 		answer := answerAbout("45.83.91.1", nil)
 		for name, value := range members {
 			if value == nil {
@@ -187,13 +189,16 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 	cases := []struct {
 		call, name, body string
 	}{
-		{"Lookup", "ip null", unlimited(map[string]any{"ip": json.RawMessage("null")})},
-		{"Lookup", "is_tor missing", unlimited(map[string]any{"is_tor": nil})},
-		{"Lookup", "is_tor a string", unlimited(map[string]any{"is_tor": "yes"})},
-		{"Lookup", "tor missing", unlimited(map[string]any{"tor": nil})},
-		{"Lookup", "whois short of a key", unlimited(map[string]any{"whois": map[string]any{"id": "x"}})},
-		{"Lookup", "location empty", unlimited(map[string]any{"location": map[string]any{}})},
-		{"MyIP", "abuse missing", unlimited(map[string]any{"abuse": nil})},
+		{"Lookup", "ip null", basics(map[string]any{"ip": json.RawMessage("null")})},
+		{"Lookup", "is_tor missing", basics(map[string]any{"is_tor": nil})},
+		{"Lookup", "is_tor a string", basics(map[string]any{"is_tor": "yes"})},
+		{"Lookup", "tor missing", basics(map[string]any{"tor": nil})},
+		{"Lookup", "whois short of a key", basics(map[string]any{"whois": map[string]any{"id": "x"}})},
+		{"Lookup", "location empty", basics(map[string]any{"location": map[string]any{}})},
+		{"Lookup", "company null", basics(map[string]any{"company": json.RawMessage("null")})},
+		{"MyIP", "abuse null", basics(map[string]any{"abuse": json.RawMessage("null")})},
+		{"Lookup", "company short of its domain", basics(map[string]any{"company": map[string]any{"name": "M247 LTD"}})},
+		{"MyIP", "abuse short of its email", basics(map[string]any{"abuse": map[string]any{}})},
 		{"LookupASN", "registry missing", `{"asn":9009,"name":"M247 Europe SRL","country":"RO",` +
 			`"allocated":"2005-06-06","domain":"m247global.com"}`},
 		{"LookupASN", "a prefix short of a key",
@@ -376,7 +381,7 @@ func TestA4xxWhoseBodyIsNotTheAPIsIsClassifiedByItsStatus(t *testing.T) {
 }
 
 // A paid domain answer's network on each address, co-hosted domains, home page,
-// redirects and backlinks are read as served, and each is nil on Unlimited,
+// redirects and backlinks are read as served, and each is nil on the free plan,
 // never an empty value standing for one the plan leaves out.
 func TestAPaidDomainAnswersHostingPageAndLinksAreRead(t *testing.T) {
 	paid, _ := json.Marshal(corpusBody("domain-paid-answer"))
@@ -403,15 +408,15 @@ func TestAPaidDomainAnswersHostingPageAndLinksAreRead(t *testing.T) {
 		t.Errorf("Backlinks = %+v", b)
 	}
 
-	unlimited, _ := json.Marshal(corpusBody("domain-unlimited-answer"))
-	transport = &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(unlimited)}
+	free, _ := json.Marshal(corpusBody("domain-free-answer"))
+	transport = &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(free)}
 	answer, err = fixedClient(t, transport).LookupDomain(t.Context(), "example.com")
 	if err != nil {
 		t.Fatalf("LookupDomain: %v", err)
 	}
 	if answer.Hosting != nil || answer.CohostedDomains != nil || answer.Web != nil || answer.Redirects != nil ||
 		answer.Backlinks != nil {
-		t.Errorf("Unlimited answer = %+v, want the five paid members nil", answer)
+		t.Errorf("free answer = %+v, want the five paid members nil", answer)
 	}
 }
 

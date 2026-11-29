@@ -214,11 +214,11 @@ func okRoutes(ips ...string) map[string]stubRoute {
 	return routes
 }
 
-// The corpus's Unlimited answer, about ip and with members replaced, so the
+// The corpus's free answer, the basics, about ip and with members replaced, so the
 // stub serves what the API serves: an answer short of a required member would
 // be refused as unreadable.
 func answerAbout(ip string, members map[string]any) map[string]any {
-	answer := corpusBody("unlimited-answer")
+	answer := corpusBody("free-answer")
 	answer["ip"] = ip
 	maps.Copy(answer, members)
 	return answer

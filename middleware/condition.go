@@ -91,7 +91,7 @@ func Matches(conditions Conditions, result *internetdata.Result) bool {
 }
 
 // The wire paths the answer left out although the member's Go type is not
-// optional (is_bot on Unlimited), which are absent whatever the value reads.
+// optional (is_bot or company in the basics), which are absent whatever the value reads.
 func unservedBy(result *internetdata.Result) map[string]bool {
 	paths := map[string]bool{}
 	for _, path := range held.Unserved(result) {
@@ -112,8 +112,10 @@ func unservedBy(result *internetdata.Result) map[string]bool {
 // there is one.
 //
 // A member the answer left out is absent whatever its Go type reads: is_bot and
-// the seven service flags, and asn.type, keep a bool and a string, and read
-// false and empty on Unlimited.
+// the seven service flags, asn.type, company and abuse keep a bool, a string and
+// two structs, and read false, empty and with every member empty in the basics.
+// A term inside company or abuse over an answer without that object reports the
+// object's name (company), never matches and never panics.
 //
 // A bogon's answer reports nothing missing: it is synthesized in the widest
 // shape, so every member is present but a user agent's verdict, which the API

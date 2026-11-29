@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	internetdata "github.com/internetdata/sdk-go/v2"
 )
@@ -37,12 +38,13 @@ var keylessAPIs = []struct{ name, base string }{
 	{"staging", apiStaging},
 }
 
-func TestALookupWithoutAKeyIsUnlimitedsAnswer(t *testing.T) {
+func TestALookupWithoutAKeyAnswersTheBasics(t *testing.T) {
 	for _, api := range keylessAPIs {
 		t.Run(api.name, func(t *testing.T) {
 			client, rec := lookupClient(t, api.base, "")
 
 			r, err := client.Lookup(t.Context(), probe)
+			skipIfKeylessLookupsAreSpent(t, err)
 			if err != nil {
 				t.Fatalf("Lookup(%s): %v", probe, err)
 			}
@@ -54,7 +56,8 @@ func TestALookupWithoutAKeyIsUnlimitedsAnswer(t *testing.T) {
 				t.Errorf("the country %q or the AS %d is empty, and both are on every plan",
 					r.Location.Country, r.Asn.Asn)
 			}
-			// Unlimited's answer: none of a paid plan's members, and no trial.
+			// The basics: none of a paid plan's members, and no trial_expired, which a
+			// free key's answers carry.
 			if r.IsVpn != nil || r.Vpn != nil || r.Location.City != nil || r.TrialExpired != nil {
 				t.Errorf("a keyless answer carries a paid member: is_vpn %v, vpn %v, city %v, trial_expired %v",
 					r.IsVpn, r.Vpn, r.Location.City, r.TrialExpired)
@@ -64,12 +67,13 @@ func TestALookupWithoutAKeyIsUnlimitedsAnswer(t *testing.T) {
 	}
 }
 
-func TestAnASAndADomainWithoutAKeyAreUnlimitedsAnswers(t *testing.T) {
+func TestAnASAndADomainWithoutAKeyAnswerTheBasics(t *testing.T) {
 	for _, api := range keylessAPIs {
 		t.Run(api.name, func(t *testing.T) {
 			client, rec := lookupClient(t, api.base, "")
 
 			asn, err := client.LookupASN(t.Context(), probeAS)
+			skipIfKeylessLookupsAreSpent(t, err)
 			if err != nil {
 				t.Fatalf("LookupASN(%d): %v", probeAS, err)
 			}
@@ -82,6 +86,7 @@ func TestAnASAndADomainWithoutAKeyAreUnlimitedsAnswers(t *testing.T) {
 			assertServedAsSent(t, *asn, rec.jsonBody(t, "/asn/9009"))
 
 			domain, err := client.LookupDomain(t.Context(), probeName)
+			skipIfKeylessLookupsAreSpent(t, err)
 			if err != nil {
 				t.Fatalf("LookupDomain(%s): %v", probeName, err)
 			}
@@ -102,6 +107,7 @@ func TestMyIPWithoutAKeyNamesTheCallersAddress(t *testing.T) {
 			client, _ := lookupClient(t, api.base, "")
 
 			r, err := client.MyIP(t.Context())
+			skipIfKeylessLookupsAreSpent(t, err)
 			if err != nil {
 				t.Fatalf("MyIP: %v", err)
 			}
@@ -168,9 +174,10 @@ func TestABogonIsAnsweredWithoutTouchingTheNetwork(t *testing.T) {
 	}
 }
 
-// The staging key is on the free plan: its organization's trial answers every
-// member, and the rest Unlimited's, each saying which.
-func TestAFreePlanKeysAnswerIsAPaidOneOrUnlimitedsAndSaysWhich(t *testing.T) {
+// The staging key is on the free plan: its organization's first lookups each
+// UTC day answer every member, company and abuse contact included, and the rest
+// the basics, each saying which.
+func TestAFreePlanKeysAnswerIsAFullOneOrTheBasicsAndSaysWhich(t *testing.T) {
 	client, rec := keyedClient(t)
 
 	r, err := client.Lookup(t.Context(), probe)
@@ -187,6 +194,9 @@ func TestAFreePlanKeysAnswerIsAPaidOneOrUnlimitedsAndSaysWhich(t *testing.T) {
 	}
 	if hosting := r.IsHosting != nil; hosting == expired {
 		t.Errorf("is_hosting served: %v, trial_expired: %v; one must be the other's opposite", hosting, expired)
+	}
+	if _, company := raw["company"]; company == expired {
+		t.Errorf("company served: %v, trial_expired: %v; one must be the other's opposite", company, expired)
 	}
 	assertServedAsSent(t, r.LookupResponse, raw)
 }
@@ -241,6 +251,25 @@ func TestMyEntitlementNamesTheKeysPlanAndItsUsage(t *testing.T) {
 	if acct.Plan.Key == "" || acct.Usage.Quota <= 0 || !acct.Usage.WindowEnd.After(acct.Usage.WindowStart) {
 		t.Errorf("plan %q, quota %d, window %s to %s: want a plan, an allowance and a window",
 			acct.Plan.Key, acct.Usage.Quota, acct.Usage.WindowStart, acct.Usage.WindowEnd)
+	}
+	// The free plan counts the UTC day.
+	if acct.Plan.Key == "free" {
+		start, end := acct.Usage.WindowStart.UTC(), acct.Usage.WindowEnd.UTC()
+		if start != start.Truncate(24*time.Hour) || end.Sub(start) != 24*time.Hour {
+			t.Errorf("the free plan's window is %s to %s, want a UTC day", start, end)
+		}
+	}
+}
+
+// A lookup with no key is answered the basics until its source address has used
+// the day's allowance, then refused a 429 with no Retry-After, which no retry
+// helps: the run says so rather than failing on an address it shares.
+func skipIfKeylessLookupsAreSpent(t *testing.T, err error) {
+	t.Helper()
+	var refused *internetdata.Error
+	if errors.As(err, &refused) && refused.Kind == internetdata.KindQuotaExceeded &&
+		refused.StatusCode == http.StatusTooManyRequests {
+		t.Skip("this run's address has used its lookups without a key for the UTC day: " + refused.Message)
 	}
 }
 
@@ -299,13 +328,15 @@ func assertAskedOnce(t *testing.T, rec *recorder, path string) {
 	}
 }
 
-// The members held at their public type until the next major: Unlimited's
-// answer stopped carrying the eight flags and the AS's type on 2026-11-26, and
-// one the wire left out reads false, or empty, as each said before.
+// The members held at their public type until the next major: the basics
+// stopped carrying the eight flags and the AS's type on 2026-11-26 and the
+// company and the abuse contact on 2026-11-28, and one the wire left out reads
+// false, empty, or as a struct with every member empty, as each said before.
 var heldAtTheirPublicType = map[string]bool{
 	"LookupResponse.is_bot": true, "LookupResponse.is_carrier": true, "LookupResponse.is_satellite": true,
 	"LookupResponse.is_ssh": true, "LookupResponse.is_smtp": true, "LookupResponse.is_web": true,
 	"LookupResponse.is_dns_resolver": true, "LookupResponse.is_bittorrent": true, "Asn.type": true,
+	"LookupResponse.company": true, "LookupResponse.abuse": true,
 }
 
 // A member the wire carried reached the result, and one it did not is absent

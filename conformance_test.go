@@ -23,8 +23,9 @@ import (
 
 // The error map is the load-bearing half of this corpus. Three of the four
 // vpndetection SDKs turned a 404 into a retryable server_error, which no
-// language's own tests caught and this fixture does. Every case is served to a
-// lookup and to a database call, since the two read different envelopes.
+// language's own tests caught and this fixture does. Every case is served to an
+// address, an AS and a domain lookup and to a database call, since the two read
+// different envelopes.
 func TestARefusalIsClassifiedByStatusAndRetryAfterNotByItsCode(t *testing.T) {
 	for _, c := range corpus(t).Errors {
 		for _, call := range refusableCalls {
@@ -94,13 +95,22 @@ func TestOnlyTheRetryableRefusalsAreRetried(t *testing.T) {
 	}
 }
 
-// A lookup and a database call, each with the route its refusal is served on.
+// An address, an AS and a domain lookup and a database call, each with the route
+// its refusal is served on.
 var refusableCalls = []struct {
 	name, route string
 	do          func(context.Context, *Client) error
 }{
 	{"Lookup", "1.1.1.1", func(ctx context.Context, c *Client) error {
 		_, err := c.Lookup(ctx, "1.1.1.1")
+		return err
+	}},
+	{"LookupASN", "asn/9009", func(ctx context.Context, c *Client) error {
+		_, err := c.LookupASN(ctx, 9009)
+		return err
+	}},
+	{"LookupDomain", "domain/example.com", func(ctx context.Context, c *Client) error {
+		_, err := c.LookupDomain(ctx, "example.com")
 		return err
 	}},
 	{"Database.Metadata", pathMetadata, func(ctx context.Context, c *Client) error {
@@ -697,17 +707,22 @@ func assertEmpty(t *testing.T, answer reflect.Value, wire string) {
 }
 
 // The eight members held at their public type, a bool, until the next major:
-// Unlimited's answer stopped carrying them on 2026-11-26, and an absent one
-// reads false there, as every Unlimited answer said for each before. Result's
+// the free plan's basics stopped carrying them on 2026-11-26, and an absent one
+// reads false there, as every such answer said for each before. Result's
 // unserved, which the middleware package reads, is what tells the two apart.
 var heldAtTheirPublicType = []string{
 	"is_bot", "is_carrier", "is_satellite", "is_ssh",
 	"is_smtp", "is_web", "is_dns_resolver", "is_bittorrent",
 }
 
-// The AS's type is held at its public type too, a string: Unlimited's AS stopped
+// The AS's type is held at its public type too, a string: the basics' AS stopped
 // carrying it, and an absent one reads empty.
 const heldAsnType = "asn.type"
+
+// The company and the abuse contact are held at their public types, structs,
+// since the basics stopped carrying them on 2026-11-28: an absent one reads the
+// struct's zero value, every member empty.
+var heldObjects = []string{"company", "abuse"}
 
 // assertAbsent holds a member to nil: not in this plan, never false or zero.
 func assertAbsent(t *testing.T, answer reflect.Value, wire string) {
@@ -720,6 +735,13 @@ func assertAbsent(t *testing.T, answer reflect.Value, wire string) {
 	if wire == heldAsnType {
 		if member.Kind() != reflect.String || member.String() != "" {
 			t.Errorf("%s is held at its public type, so an absent one must read empty, not %+v",
+				wire, member.Interface())
+		}
+		return
+	}
+	if !nested && slices.Contains(heldObjects, wire) {
+		if member.Kind() != reflect.Struct || !member.IsZero() {
+			t.Errorf("%s is held at its public type, so an absent one must read as an empty struct, not %+v",
 				wire, member.Interface())
 		}
 		return

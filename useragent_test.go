@@ -32,8 +32,8 @@ const testAgent = "internetdata-go/devel"
 func TestEveryAPIRequestNamesTheSDK(t *testing.T) {
 	routes := okRoutes("8.8.8.8", "1.1.1.1", "9.9.9.9")
 	routes["myip"] = stubRoute{body: answerAbout("203.0.113.9", nil)}
-	routes["asn/9009"] = stubRoute{body: corpusBody("asn-unlimited-answer")}
-	routes["domain/example.com"] = stubRoute{body: corpusBody("domain-unlimited-answer")}
+	routes["asn/9009"] = stubRoute{body: corpusBody("asn-free-answer")}
+	routes["domain/example.com"] = stubRoute{body: corpusBody("domain-free-answer")}
 	routes[pathList] = stubRoute{body: catalog("bogon_ip")}
 	stub := newStub(routes)
 	recorder := &agentRecorder{next: stub, agents: map[string]string{}}
