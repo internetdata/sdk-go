@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
-	"github.com/internetdata/sdk-go/v2/middleware"
+	internetdata "github.com/internetdata/sdk-go/v3"
+	"github.com/internetdata/sdk-go/v3/middleware"
 )
 
 // Outside every bogon block, RFC 5737's documentation ranges included, so the

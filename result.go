@@ -1,8 +1,8 @@
 package internetdata
 
 import (
-	"github.com/internetdata/sdk-go/v2/internal/api"
-	"github.com/internetdata/sdk-go/v2/internal/held"
+	"github.com/internetdata/sdk-go/v3/internal/api"
+	"github.com/internetdata/sdk-go/v3/internal/held"
 )
 
 // The wire shapes a lookup answers with, re-exported so a consumer never has to

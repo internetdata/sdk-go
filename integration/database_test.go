@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 const (

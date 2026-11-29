@@ -1,6 +1,6 @@
 # [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/) InternetData Go Client Library
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/internetdata/sdk-go/v2.svg)](https://pkg.go.dev/github.com/internetdata/sdk-go/v2)
+[![Go Reference](https://pkg.go.dev/badge/github.com/internetdata/sdk-go/v3.svg)](https://pkg.go.dev/github.com/internetdata/sdk-go/v3)
 [![license](https://img.shields.io/github/license/internetdata/sdk-go)](LICENSE)
 
 The official Go client library for the [InternetData](https://internetdata.io) API.
@@ -10,13 +10,13 @@ It tells you what InternetData's databases say about an IP address, an AS or a d
 ## Getting Started
 
 ```bash
-go get github.com/internetdata/sdk-go/v2
+go get github.com/internetdata/sdk-go/v3
 ```
 
 Requires Go 1.26 or newer. The module path ends in `sdk-go`, but the package it declares is `internetdata`:
 
 ```go
-import internetdata "github.com/internetdata/sdk-go/v2"
+import internetdata "github.com/internetdata/sdk-go/v3"
 ```
 
 ## Usage

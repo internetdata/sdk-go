@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/internetdata/sdk-go/v2/internal/api"
+	"github.com/internetdata/sdk-go/v3/internal/api"
 )
 
 // Reads the JSON answer a call returns. Anything but a 2xx is classified by its

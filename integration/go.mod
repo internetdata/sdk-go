@@ -4,11 +4,11 @@
 //
 // scripts/run.sh moves the requirement to the newest published tag for the run
 // and puts this file back afterwards.
-module github.com/internetdata/sdk-go/v2/integration
+module github.com/internetdata/sdk-go/v3/integration
 
 go 1.26.0
 
-require github.com/internetdata/sdk-go/v2 v2.10.0
+require github.com/internetdata/sdk-go/v3 v3.0.0
 
 require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect

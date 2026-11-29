@@ -11,8 +11,8 @@ import (
 	"reflect"
 	"strings"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
-	"github.com/internetdata/sdk-go/v2/internal/held"
+	internetdata "github.com/internetdata/sdk-go/v3"
+	"github.com/internetdata/sdk-go/v3/internal/held"
 )
 
 // BlockCondition is what makes a request worth blocking, written in the shape

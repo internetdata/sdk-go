@@ -23,7 +23,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/internetdata/sdk-go/v2/internal/api"
+	"github.com/internetdata/sdk-go/v3/internal/api"
 )
 
 // DefaultBaseURL is the production API. Override it with WithBaseURL.

@@ -3,7 +3,7 @@ package internetdata
 import (
 	"context"
 
-	"github.com/internetdata/sdk-go/v2/internal/api"
+	"github.com/internetdata/sdk-go/v3/internal/api"
 )
 
 // The account shapes, re-exported so a consumer never has to name an internal

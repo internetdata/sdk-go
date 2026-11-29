@@ -8,7 +8,7 @@ import (
 
 // modulePath is this module as a program built on it records it in its build
 // information.
-const modulePath = "github.com/internetdata/sdk-go/v2"
+const modulePath = "github.com/internetdata/sdk-go/v3"
 
 // userAgent names this SDK and its version on every request, object storage's
 // included: internetdata-go/2.10.0. The version is the one the program was

@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/internetdata/sdk-go/v2/internal/api"
+	"github.com/internetdata/sdk-go/v3/internal/api"
 )
 
 // OauthAPI signs a person in on their own machine with the OAuth device flow,

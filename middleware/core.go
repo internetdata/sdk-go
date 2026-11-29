@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // Defaults set for a request path rather than for a script: failing open

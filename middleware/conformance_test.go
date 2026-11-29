@@ -11,8 +11,8 @@ import (
 	"slices"
 	"testing"
 
-	internetdata "github.com/internetdata/sdk-go/v2"
-	"github.com/internetdata/sdk-go/v2/middleware"
+	internetdata "github.com/internetdata/sdk-go/v3"
+	"github.com/internetdata/sdk-go/v3/middleware"
 )
 
 type corpusData struct {
