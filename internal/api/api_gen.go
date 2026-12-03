@@ -382,7 +382,7 @@ type Asn struct {
 	Type *string `json:"type,omitempty"`
 }
 
-// AsnHostedDomains From ASN Hosted Domains: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+// AsnHostedDomains The shape of the deprecated `hosted_domains`: the same as `ReverseAsn`, the shape of the member that replaces it.
 type AsnHostedDomains struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains *[]string `json:"domains,omitempty"`
@@ -411,7 +411,9 @@ type AsnLookupResponse struct {
 	// Downstreams Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
 	Downstreams *[]int `json:"downstreams,omitempty"`
 
-	// HostedDomains From ASN Hosted Domains: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+	// HostedDomains `reverse_asn` under its name before 2026-12-02, the same object, served beside it until the next major version.
+	//
+	// Deprecated: use ReverseAsn.
 	HostedDomains *AsnHostedDomains `json:"hosted_domains,omitempty"`
 
 	// Name Its operator.
@@ -446,6 +448,9 @@ type AsnLookupResponse struct {
 
 	// Registry The registry that allocated it.
 	Registry string `json:"registry"`
+
+	// ReverseAsn From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+	ReverseAsn *ReverseAsn `json:"reverse_asn,omitempty"`
 
 	// RpkiInvalid Invalid. On a paid plan or a free key's full answers.
 	RpkiInvalid *int `json:"rpki_invalid,omitempty"`
@@ -670,7 +675,7 @@ type ClientRegistrationRequest struct {
 	TokenEndpointAuthMethod *string `json:"token_endpoint_auth_method,omitempty"`
 }
 
-// CohostedDomains From IP Hosted Domains: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
+// CohostedDomains The shape of the deprecated `cohosted_domains`: the same as `DomainReverseIp`, the shape of the member that replaces it.
 type CohostedDomains struct {
 	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -938,6 +943,21 @@ type DomainBacklinks struct {
 	Total int `json:"total"`
 }
 
+// DomainCompany The company IP Company names by the domain, else by its registrable domain: the same company an address lookup shows for its addresses. On a paid plan or a free key's full answers.
+type DomainCompany struct {
+	// Country ISO 3166 country code, the one most of its addresses carry.
+	Country string `json:"country"`
+
+	// Domain Its domain, the registrable one when the domain looked up is a subdomain of it.
+	Domain string `json:"domain"`
+
+	// Name The company, by the name most of its addresses carry in IP Company; `''` when IP Company names none by the domain.
+	Name string `json:"name"`
+
+	// Type What kind of organization: hosting, isp, business, education, government.
+	Type string `json:"type"`
+}
+
 // DomainDNS Its records in Domain DNS, up to 100 a type. On a paid plan or a free key's full answers.
 type DomainDNS struct {
 	A     []DNSAddressRecord `json:"a"`
@@ -994,8 +1014,13 @@ type DomainLookupResponse struct {
 	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
-	// CohostedDomains From IP Hosted Domains: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	// CohostedDomains `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
+	//
+	// Deprecated: use ReverseIP.
 	CohostedDomains *CohostedDomains `json:"cohosted_domains,omitempty"`
+
+	// Company The company IP Company names by the domain, else by its registrable domain: the same company an address lookup shows for its addresses. On a paid plan or a free key's full answers.
+	Company *DomainCompany `json:"company,omitempty"`
 
 	// Disposable `{}` when `is_disposable` is false. On a paid plan or a free key's full answers.
 	Disposable *DisposableDetail `json:"disposable,omitempty"`
@@ -1036,6 +1061,15 @@ type DomainLookupResponse struct {
 	// Redirects The registered domains whose home page redirects to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
 	Redirects *DomainRedirects `json:"redirects,omitempty"`
 
+	// ReverseIP From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	ReverseIP *DomainReverseIP `json:"reverse_ip,omitempty"`
+
+	// ReverseMx From Reverse MX: the registered domains using the domain as their mail server, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	ReverseMx *DomainReverseMx `json:"reverse_mx,omitempty"`
+
+	// ReverseNs From Reverse NS: the registered domains using the domain as their nameserver, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	ReverseNs *DomainReverseNs `json:"reverse_ns,omitempty"`
+
 	// Web What our crawl last read of the domain's own home page, every member empty where it holds none. On a paid plan or a free key's full answers.
 	Web *DomainWeb `json:"web,omitempty"`
 }
@@ -1046,6 +1080,36 @@ type DomainRedirects struct {
 	Domains []string `json:"domains"`
 
 	// Total How many registered domains have a home page that redirects to this domain.
+	Total int `json:"total"`
+}
+
+// DomainReverseIP From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
+type DomainReverseIP struct {
+	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
+	Domains []string `json:"domains"`
+
+	// IP The domain's first IPv4 address, `''` where it has none.
+	IP string `json:"ip"`
+
+	// Total How many other registered domains resolve to it.
+	Total int `json:"total"`
+}
+
+// DomainReverseMx From Reverse MX: the registered domains using the domain as their mail server, how many and the 10 most popular. On a paid plan or a free key's full answers.
+type DomainReverseMx struct {
+	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
+	Domains []string `json:"domains"`
+
+	// Total How many other registered domains name this one in their own MX records.
+	Total int `json:"total"`
+}
+
+// DomainReverseNs From Reverse NS: the registered domains using the domain as their nameserver, how many and the 10 most popular. On a paid plan or a free key's full answers.
+type DomainReverseNs struct {
+	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
+	Domains []string `json:"domains"`
+
+	// Total How many other registered domains name this one in their own NS records.
 	Total int `json:"total"`
 }
 
@@ -1200,7 +1264,7 @@ type Error struct {
 	Rc string `json:"rc"`
 }
 
-// HostedDomains From IP Hosted Domains: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full answers.
+// HostedDomains The shape of the deprecated `hosted_domains`: the same as `ReverseIp`, the shape of the member that replaces it.
 type HostedDomains struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains *[]string `json:"domains,omitempty"`
@@ -1322,7 +1386,9 @@ type LookupResponse struct {
 	// DNSResolver `{}` when `is_dns_resolver` is false. On a paid plan or a free key's full answers.
 	DNSResolver *DNSResolverDetail `json:"dns_resolver,omitempty"`
 
-	// HostedDomains From IP Hosted Domains: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full answers.
+	// HostedDomains `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
+	//
+	// Deprecated: use ReverseIP.
 	HostedDomains *HostedDomains `json:"hosted_domains,omitempty"`
 
 	// Hosting `{}` when `is_hosting` is false. On a paid plan or a free key's full answers.
@@ -1405,6 +1471,9 @@ type LookupResponse struct {
 
 	// Resproxy `{}` when `is_resproxy` is false. On a paid plan or a free key's full answers.
 	Resproxy *ProxyDetail `json:"resproxy,omitempty"`
+
+	// ReverseIP From Reverse IP: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full answers.
+	ReverseIP *ReverseIP `json:"reverse_ip,omitempty"`
 
 	// Rwhois IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full answers.
 	Rwhois *Rwhois `json:"rwhois,omitempty"`
@@ -1514,6 +1583,24 @@ type PubproxyDetail struct {
 
 	// Protocols The protocols at either end, `[]` when unknown.
 	Protocols *[]string `json:"protocols,omitempty"`
+}
+
+// ReverseAsn From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+type ReverseAsn struct {
+	// Domains Up to 10 of them, the most popular first; `[]` when none does.
+	Domains *[]string `json:"domains,omitempty"`
+
+	// Total How many registered domains resolve to an address the AS announces.
+	Total int `json:"total"`
+}
+
+// ReverseIP From Reverse IP: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full answers.
+type ReverseIP struct {
+	// Domains Up to 10 of them, the most popular first; `[]` when none does.
+	Domains *[]string `json:"domains,omitempty"`
+
+	// Total How many registered domains resolve to the address.
+	Total int `json:"total"`
 }
 
 // RevokeRequest defines model for RevokeRequest.
@@ -2292,9 +2379,9 @@ type ClientInterface interface {
 	// Answers what InternetData knows about one domain from its latest snapshots: on every plan
 	// whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
 	// 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-	// organization's IP ranges, whether it is a disposable email domain, what its home page says of itself and
-	// links to, and the domains whose home page redirects or links to it. An internationalized name is answered
-	// under its punycode spelling.
+	// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
+	// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
+	// redirects or links to it. An internationalized name is answered under its punycode spelling.
 	//
 	// Corresponds with GET /domain/{domain} (the `LookupDomain` operationId).
 	LookupDomain(ctx context.Context, domain string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2923,9 +3010,9 @@ func (c *Client) LookupBatch(ctx context.Context, body LookupBatchJSONRequestBod
 // Answers what InternetData knows about one domain from its latest snapshots: on every plan
 // whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
 // 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-// organization's IP ranges, whether it is a disposable email domain, what its home page says of itself and
-// links to, and the domains whose home page redirects or links to it. An internationalized name is answered
-// under its punycode spelling.
+// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
+// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
+// redirects or links to it. An internationalized name is answered under its punycode spelling.
 //
 // Corresponds with GET /domain/{domain} (the `LookupDomain` operationId).
 func (c *Client) LookupDomain(ctx context.Context, domain string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4621,9 +4708,9 @@ type ClientWithResponsesInterface interface {
 	// Answers what InternetData knows about one domain from its latest snapshots: on every plan
 	// whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
 	// 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-	// organization's IP ranges, whether it is a disposable email domain, what its home page says of itself and
-	// links to, and the domains whose home page redirects or links to it. An internationalized name is answered
-	// under its punycode spelling.
+	// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
+	// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
+	// redirects or links to it. An internationalized name is answered under its punycode spelling.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -6795,9 +6882,9 @@ func (c *ClientWithResponses) LookupBatchWithResponse(ctx context.Context, body 
 // Answers what InternetData knows about one domain from its latest snapshots: on every plan
 // whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
 // 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-// organization's IP ranges, whether it is a disposable email domain, what its home page says of itself and
-// links to, and the domains whose home page redirects or links to it. An internationalized name is answered
-// under its punycode spelling.
+// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
+// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
+// redirects or links to it. An internationalized name is answered under its punycode spelling.
 //
 // Returns a wrapper object for the known response body format(s).
 //

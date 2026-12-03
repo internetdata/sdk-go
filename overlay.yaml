@@ -13,6 +13,12 @@
 # generated as served, each would stop being a string and become a types.Date.
 # The decoder still refuses one that is no full-date on a real day (heldDates,
 # decode.go). Drop this file at the next major.
+#
+# Spec 2026.12.02 deprecated hosted_domains and cohosted_domains without a
+# reason, and the generator writes its "Deprecated:" line inside the
+# description's paragraph, where staticcheck and gopls do not read it. The last
+# three actions switch that line off and end each description with its own
+# "Deprecated: use ..." paragraph naming the replacement.
 overlay: 1.0.0
 info:
   title: Public types held at their v2 shape
@@ -76,3 +82,15 @@ actions:
     remove: true
   - target: $.components.schemas.DisposableDetail.properties.last_seen.format
     remove: true
+  - target: $.components.schemas.LookupResponse.properties.hosted_domains
+    update:
+      deprecated: false
+      description: "`reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.\n\nDeprecated: use ReverseIP."
+  - target: $.components.schemas.AsnLookupResponse.properties.hosted_domains
+    update:
+      deprecated: false
+      description: "`reverse_asn` under its name before 2026-12-02, the same object, served beside it until the next major version.\n\nDeprecated: use ReverseAsn."
+  - target: $.components.schemas.DomainLookupResponse.properties.cohosted_domains
+    update:
+      deprecated: false
+      description: "`reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.\n\nDeprecated: use ReverseIP."

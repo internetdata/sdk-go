@@ -205,6 +205,14 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 			asn(map[string]any{"prefixes": []any{map[string]any{"prefix": "x"}}})},
 		{"LookupASN", "hosted_domains short of total",
 			asn(map[string]any{"hosted_domains": map[string]any{"domains": []any{}}})},
+		{"LookupASN", "reverse_asn short of total",
+			asn(map[string]any{"reverse_asn": map[string]any{"domains": []any{}}})},
+		{"LookupASN", "reverse_asn total a string",
+			asn(map[string]any{"reverse_asn": map[string]any{"total": "2", "domains": []any{}}})},
+		{"Lookup", "reverse_ip short of total",
+			basics(map[string]any{"reverse_ip": map[string]any{"domains": []any{}}})},
+		{"MyIP", "reverse_ip domains holding a number",
+			basics(map[string]any{"reverse_ip": map[string]any{"total": 1, "domains": []any{7}}})},
 		{"LookupASN", "upstreams holding a string", asn(map[string]any{"upstreams": []any{"174"}})},
 		{"LookupDomain", "has_mx missing", `{"domain":"example.com","is_registered":true,"has_a":true,` +
 			`"has_aaaa":true,"has_ns":true,"has_cname":false}`},
@@ -214,6 +222,17 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 			map[string]any{"ip": "192.0.2.10", "asn": map[string]any{"asn": 64496}}}})},
 		{"LookupDomain", "cohosted_domains total a string", domain(map[string]any{"cohosted_domains": map[string]any{
 			"ip": "192.0.2.10", "total": "3", "domains": []any{}}})},
+		{"LookupDomain", "reverse_ip total a string", domain(map[string]any{"reverse_ip": map[string]any{
+			"ip": "192.0.2.10", "total": "3", "domains": []any{}}})},
+		{"LookupDomain", "reverse_ip short of its ip", domain(map[string]any{"reverse_ip": map[string]any{
+			"total": 3, "domains": []any{}}})},
+		{"LookupDomain", "reverse_ns short of total", domain(map[string]any{"reverse_ns": map[string]any{
+			"domains": []any{}}})},
+		{"LookupDomain", "reverse_mx domains null", domain(map[string]any{"reverse_mx": map[string]any{
+			"total": 0, "domains": nil}})},
+		{"LookupDomain", "company short of its country", domain(map[string]any{"company": map[string]any{
+			"name": "Example Corp", "domain": "example.com", "type": "business"}})},
+		{"LookupDomain", "company a string", domain(map[string]any{"company": "Example Corp"})},
 		{"LookupDomain", "web short of its links", domain(map[string]any{"web": map[string]any{
 			"url": "https://example.com/", "title": "", "description": "", "last_seen": "2026-11-18"}})},
 		{"LookupDomain", "web links hosts null", domain(map[string]any{"web": map[string]any{
@@ -380,9 +399,10 @@ func TestA4xxWhoseBodyIsNotTheAPIsIsClassifiedByItsStatus(t *testing.T) {
 	}
 }
 
-// A paid domain answer's network on each address, co-hosted domains, home page,
-// redirects and backlinks are read as served, and each is nil on the free plan,
-// never an empty value standing for one the plan leaves out.
+// A paid domain answer's network on each address, reverse IP, nameserver and mail
+// server domains, company, home page, redirects and backlinks are read as served,
+// and each is nil on the free plan, never an empty value standing for one the
+// plan leaves out. The deprecated cohosted_domains still reads as it did.
 func TestAPaidDomainAnswersHostingPageAndLinksAreRead(t *testing.T) {
 	paid, _ := json.Marshal(corpusBody("domain-paid-answer"))
 	transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(paid)}
@@ -394,8 +414,21 @@ func TestAPaidDomainAnswersHostingPageAndLinksAreRead(t *testing.T) {
 		(*answer.Hosting)[1].Asn.Prefix != "2001:db8::/32" || (*answer.Hosting)[0].Asn.Asn != 64496 {
 		t.Errorf("Hosting = %+v, want both addresses with their network", answer.Hosting)
 	}
+	if c := answer.ReverseIP; c == nil || c.IP != "192.0.2.10" || c.Total != 3 || len(c.Domains) != 3 {
+		t.Errorf("ReverseIP = %+v", c)
+	}
 	if c := answer.CohostedDomains; c == nil || c.IP != "192.0.2.10" || c.Total != 3 || len(c.Domains) != 3 {
 		t.Errorf("CohostedDomains = %+v", c)
+	}
+	if n := answer.ReverseNs; n == nil || n.Total != 0 || n.Domains == nil || len(n.Domains) != 0 {
+		t.Errorf("ReverseNs = %+v, want none, an empty list", n)
+	}
+	if m := answer.ReverseMx; m == nil || m.Total != 1 || len(m.Domains) != 1 || m.Domains[0] != "example.net" {
+		t.Errorf("ReverseMx = %+v", m)
+	}
+	if c := answer.Company; c == nil || c.Name != "Example Corp" || c.Domain != "example.com" ||
+		c.Type != "business" || c.Country != "US" {
+		t.Errorf("Company = %+v", c)
 	}
 	if w := answer.Web; w == nil || w.URL != "https://example.com/" || w.Title != "Example Domain" ||
 		w.LastSeen != "2026-11-18" || w.Links.Total != 1 || len(w.Links.Hosts) != 1 || w.Links.Hosts[0] != "www.iana.org" {
@@ -414,9 +447,50 @@ func TestAPaidDomainAnswersHostingPageAndLinksAreRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LookupDomain: %v", err)
 	}
-	if answer.Hosting != nil || answer.CohostedDomains != nil || answer.Web != nil || answer.Redirects != nil ||
+	if answer.Hosting != nil || answer.ReverseIP != nil || answer.CohostedDomains != nil || answer.ReverseNs != nil ||
+		answer.ReverseMx != nil || answer.Company != nil || answer.Web != nil || answer.Redirects != nil ||
 		answer.Backlinks != nil {
-		t.Errorf("free answer = %+v, want the five paid members nil", answer)
+		t.Errorf("free answer = %+v, want the paid members nil", answer)
+	}
+}
+
+// A paid address answer and an AS's carry reverse_ip and reverse_asn as served,
+// the deprecated hosted_domains beside each, equal; a bogon's carries both empty.
+func TestAPaidAnswerReadsTheReverseMembersBesideTheirDeprecatedTwins(t *testing.T) {
+	address, _ := json.Marshal(corpusBody("paid-services"))
+	transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(address)}
+	result, err := fixedClient(t, transport).Lookup(t.Context(), "1.1.1.1")
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	r, h := result.ReverseIP, result.HostedDomains
+	if r == nil || r.Total != 23427 || r.Domains == nil || len(*r.Domains) != 10 || (*r.Domains)[1] != "vetusware.com" {
+		t.Errorf("ReverseIP = %+v", r)
+	}
+	if h == nil || h.Total != r.Total || !slices.Equal(*h.Domains, *r.Domains) {
+		t.Errorf("HostedDomains = %+v, want what ReverseIP is", h)
+	}
+
+	as, _ := json.Marshal(corpusBody("asn-paid-answer"))
+	transport = &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(as)}
+	answer, err := fixedClient(t, transport).LookupASN(t.Context(), 9009)
+	if err != nil {
+		t.Fatalf("LookupASN: %v", err)
+	}
+	a, h2 := answer.ReverseAsn, answer.HostedDomains
+	if a == nil || a.Total != 51759 || a.Domains == nil || !slices.Equal(*a.Domains, []string{"fotopedia.com", "kissfm.ro"}) {
+		t.Errorf("ReverseAsn = %+v", a)
+	}
+	if h2 == nil || h2.Total != a.Total || !slices.Equal(*h2.Domains, *a.Domains) {
+		t.Errorf("HostedDomains = %+v, want what ReverseAsn is", h2)
+	}
+
+	bogon, err := newTestClient(t, newStub(nil)).Lookup(t.Context(), "10.0.0.1")
+	if err != nil {
+		t.Fatalf("Lookup of a bogon: %v", err)
+	}
+	if b := bogon.ReverseIP; b == nil || b.Total != 0 || b.Domains == nil || len(*b.Domains) != 0 {
+		t.Errorf("a bogon's ReverseIP = %+v, want none, an empty list", b)
 	}
 }
 

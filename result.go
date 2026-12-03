@@ -32,12 +32,24 @@ type (
 	Location = api.Location
 	// Asn is the AS announcing the address, on every answer, with or without a
 	// key: Asn is 0 where none does.
-	Asn              = api.Asn
-	Company          = api.Company
-	AbuseContact     = api.AbuseContact
-	Whois            = api.Whois
-	Rwhois           = api.Rwhois
-	HostedDomains    = api.HostedDomains
+	Asn          = api.Asn
+	Company      = api.Company
+	AbuseContact = api.AbuseContact
+	Whois        = api.Whois
+	Rwhois       = api.Rwhois
+	// ReverseIP is the registered domains resolving to an address: how many
+	// and the 10 most popular.
+	ReverseIP = api.ReverseIP
+	// ReverseAsn is the registered domains an AS hosts: how many and the 10
+	// most popular.
+	ReverseAsn = api.ReverseAsn
+	// HostedDomains is what ReverseIP was named before spec 2026.12.02.
+	//
+	// Deprecated: use ReverseIP.
+	HostedDomains = api.HostedDomains
+	// AsnHostedDomains is what ReverseAsn was named before spec 2026.12.02.
+	//
+	// Deprecated: use ReverseAsn.
 	AsnHostedDomains = api.AsnHostedDomains
 	AsnPrefix        = api.AsnPrefix
 	DomainDNS        = api.DomainDNS
@@ -48,11 +60,26 @@ type (
 	DomainIPRanges   = api.DomainIPRanges
 	DomainIPRange    = api.DomainIPRange
 	DomainHost       = api.DomainHost
-	CohostedDomains  = api.CohostedDomains
-	DomainWeb        = api.DomainWeb
-	DomainWebLinks   = api.DomainWebLinks
-	DomainRedirects  = api.DomainRedirects
-	DomainBacklinks  = api.DomainBacklinks
+	// DomainReverseIP is the other registered domains on a domain's first
+	// IPv4 address: how many and the 10 most popular.
+	DomainReverseIP = api.DomainReverseIP
+	// DomainReverseNs is the registered domains naming a domain their
+	// nameserver: how many and the 10 most popular.
+	DomainReverseNs = api.DomainReverseNs
+	// DomainReverseMx is the registered domains naming a domain their mail
+	// server: how many and the 10 most popular.
+	DomainReverseMx = api.DomainReverseMx
+	// DomainCompany is the company that owns a domain, its fields empty
+	// strings where none is named.
+	DomainCompany = api.DomainCompany
+	// CohostedDomains is what DomainReverseIP was named before spec 2026.12.02.
+	//
+	// Deprecated: use DomainReverseIP.
+	CohostedDomains = api.CohostedDomains
+	DomainWeb       = api.DomainWeb
+	DomainWebLinks  = api.DomainWebLinks
+	DomainRedirects = api.DomainRedirects
+	DomainBacklinks = api.DomainBacklinks
 	// AsnLookupResponse is what LookupASN answers.
 	AsnLookupResponse = api.AsnLookupResponse
 	// DomainLookupResponse is what LookupDomain answers.
