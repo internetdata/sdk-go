@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.1.0 - 2026-12-03
+
+### Features
+
+- Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`05e9fff`](https://github.com/internetdata/sdk-go/commit/05e9fffc918be013b5b83ff3019aa98f4094bdda))
+
 ## 3.0.0 - 2026-11-29
 
 ### Breaking changes
