@@ -104,13 +104,12 @@ const (
 // Result is what a lookup answers.
 //
 // A pointer member is one this answer does not carry: your plan does not include
-// it, or a free key's day of full answers is spent. It never means "we could
-// not check", so nil and false are genuinely different answers: nil is "not in
-// this answer", false is "checked, and no". BoolValue collapses the two for
-// callers who only want to know whether an address is flagged. The same holds
-// inside a shared object, so Location.City is nil in the basics, the answer a
-// lookup without a key gets. The eight service flags, Asn.Type, Company and
-// Abuse are pointers too, nil in the basics.
+// it. It never means "we could not check", so nil and false are genuinely
+// different answers: nil is "not in this answer", false is "checked, and no".
+// BoolValue collapses the two for callers who only want to know whether an
+// address is flagged. The same holds inside a shared object, so Location.City
+// is nil on a free key, whose answer is the basics. The eight service flags,
+// Asn.Type, Company and Abuse are pointers too, nil in the basics.
 //
 // A detail object that is present but empty means the flag above it is false. A
 // populated one always carries every one of its keys, empty values included.

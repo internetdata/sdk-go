@@ -17,7 +17,7 @@ type (
 	// EntitlementPlan is the plan behind the key, and the field tier that decides
 	// how much of a lookup answer comes back.
 	EntitlementPlan = api.EntitlementPlan
-	// EntitlementUsage is consumption against the allowance.
+	// EntitlementUsage is consumption against the organization's quota.
 	EntitlementUsage = api.EntitlementUsage
 )
 
@@ -28,14 +28,14 @@ type (
 // and means something quite different: one is which address you are calling
 // from, the other is what the key you are calling with may spend.
 //
-// Unlike a lookup there is no useful unauthenticated answer, so a client built
-// without a key gets an unauthorized error rather than a partial one.
+// It needs an API key: without one the call is an unauthorized error.
 //
-// Usage is counted against the ALLOWANCE WINDOW - on a paid plan the
-// anniversary of the subscription, not the calendar month and not the
-// billing period, and on the free plan the UTC day - and the number is
-// the same one a lookup is gated on. It can lag by a few seconds, because
-// requests are counted in memory and flushed in aggregate.
+// Usage counts against the organization's quota, from WindowStart to
+// WindowEnd, and is the same number a lookup is gated on. HardLimit is where
+// answers stop (on the free plan, the quota); nil means never, the normal state
+// of a paid plan with no overage cap, which is not the same as zero. Usage can
+// lag by a few seconds, because requests are counted in memory and flushed in
+// aggregate.
 //
 // Deliberately NOT cached: the whole point is what has been spent, and a
 // cached answer is a wrong one within seconds of the next request. UserAgent

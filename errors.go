@@ -15,8 +15,8 @@ import (
 // KindRateLimited and KindQuotaExceeded both arrive as HTTP 429 and are NOT the
 // same thing. A rate limit is the API protecting itself, carries Retry-After,
 // and retrying works. A spent quota carries no such header and retrying will
-// not help until the window rolls over or the limit is raised. The header is
-// the only thing that distinguishes them.
+// not help until the quota resets or the organization's overage cap is raised.
+// The header is the only thing that distinguishes them.
 type ErrorKind string
 
 const (
@@ -41,7 +41,7 @@ type Error struct {
 	// StatusCode is the HTTP status, or 0 when no response was received.
 	StatusCode int
 	// RetryAfter is how long the server asked us to wait. Zero when it did not
-	// ask, which on a 429 means an allowance is spent rather than throttled.
+	// ask, which on a 429 means a quota is spent rather than throttled.
 	RetryAfter time.Duration
 
 	cause error
@@ -68,9 +68,10 @@ func (e *Error) Unwrap() error {
 }
 
 // CappedError is what a lookup returns for an answer whose cap_reached is
-// true: the organization's lookups with every field are used up, and the answer
-// has the basics. The API keeps answering such a key, so without this error a
-// program would run on, reading answers without the fields it was built on.
+// true. The API answers none that way today: a key past its organization's
+// quota is refused with a 429, a KindQuotaExceeded Error. Were one to, this
+// error holds the answer, so a program does not run on reading answers without
+// the fields it was built on.
 //
 // It unwraps to an Error of KindQuotaExceeded, status 200, never retried, so
 // errors.As finds either; recover the answer with errors.As to a *CappedError
@@ -90,7 +91,7 @@ func (e *CappedError[T]) Error() string {
 }
 
 // Retryable is always false: a retry is answered the same until the
-// organization's day, plan or cap changes.
+// organization's quota resets or its plan or overage cap changes.
 func (e *CappedError[T]) Retryable() bool {
 	return false
 }
@@ -134,7 +135,7 @@ func errorFromResponse(status int, header http.Header, body []byte) *Error {
 
 	switch status {
 	case http.StatusTooManyRequests:
-		// Present means transient, absent means an allowance is spent. Nothing
+		// Present means transient, absent means a quota is spent. Nothing
 		// else in the response separates the two.
 		if retryAfter <= 0 {
 			return &Error{Kind: KindQuotaExceeded, Message: message, StatusCode: status}
@@ -175,7 +176,7 @@ func errorFromTransport(err error) *Error {
 
 // A per-entry failure inside a successful batch: the status the single lookup
 // would have answered, and its message, with no headers at all - so a 429 here
-// is a spent allowance, which is the only kind the API puts in an entry.
+// is a spent quota, which is the only kind the API puts in an entry.
 func errorFromEntry(status int, message string) *Error {
 	body, _ := json.Marshal(map[string]string{"error": message})
 	return errorFromResponse(status, http.Header{}, body)

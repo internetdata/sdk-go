@@ -21,10 +21,10 @@ import internetdata "github.com/internetdata/sdk-go/v3"
 
 ## Usage
 
-**No API key needed to try it.** A lookup without a key answers the basics: where an address is, the AS behind it, whether it's a Tor exit, a relay or anycast, and its hostname. The address's company and its abuse contact are a free key's full answers' or a paid plan's, and a free key answers every field on its organization's first lookups each UTC day, then raises `quota_exceeded` ([below](#when-your-lookups-are-used-up)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([below](#when-your-quota-is-spent)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```go
-client, err := internetdata.New()
+client, err := internetdata.New(internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY")))
 if err != nil {
     log.Fatal(err)
 }
@@ -38,40 +38,38 @@ fmt.Println(result.Asn.Name)           // M247 Europe SRL
 fmt.Println(result.IsTor)              // false
 ```
 
-### With an API key
+### The Data plan's fields
 
-A paid plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, and the whois record. A free key answers every field on its organization's first lookups each UTC day, then raises `quota_exceeded`. Create a key in the [console](https://app.internetdata.io), then pass it in:
+The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, the company and its abuse contact, and the whois record:
 
 ```go
-client, err := internetdata.New(internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY")))
-
 result, err := client.Lookup(ctx, "146.70.116.130")
-fmt.Println(internetdata.BoolValue(result.IsVpn))   // true, on a paid plan
+fmt.Println(internetdata.BoolValue(result.IsVpn))   // true, on the Data plan
 
 if vpn := result.Vpn; vpn != nil {
-    fmt.Println(vpn.ProviderName)       // Mullvad, on a paid plan
+    fmt.Println(vpn.ProviderName)       // Mullvad, on the Data plan
 }
 if bot := result.Bot; bot != nil && internetdata.BoolValue(result.IsBot) {
-    fmt.Println(*bot.Agents)            // [Googlebot] for a crawler's address, on a paid plan
+    fmt.Println(*bot.Agents)            // [Googlebot] for a crawler's address, on the Data plan
 }
 ```
 
-### When your lookups are used up
+### When your quota is spent
 
-Once your organization's lookups with every field are used up (a free key's for the UTC day, a paid key's quota or overage cap), the API keeps answering your key with the basics and `cap_reached: true`. The library never hands that back as a full answer, which would let your program run on without the fields it was built on: the call returns a `*internetdata.CappedError` instead, `quota_exceeded` with status 200, never retried, whose message is `this organization's lookups with every field are used up; this answer has the basics`. Catching it is the one way to carry on, and no option turns it off. `Result` holds the basics:
+The API answers a spent quota with a `429`, raised as `quota_exceeded`: it lasts until the quota resets, so the library never retries it. An answer whose `cap_reached` is `true` (none is today) raises a `*internetdata.CappedError`, kind `quota_exceeded` with status 200, never retried, with the answer as its `Result`, so an integration never runs on without the fields it was built on. Catching it is the one way to carry on, and no option turns it off:
 
 ```go
 result, err := client.Lookup(ctx, "146.70.116.130")
 var capped *internetdata.CappedError[internetdata.Result]
 if errors.As(err, &capped) {
-    // quota_exceeded: this answer has the basics.
+    // quota_exceeded: the answer is capped.
     fmt.Println(capped.Result.Location.Country)   // AT
 } else if err != nil {
     log.Fatal(err)
 }
 ```
 
-The error unwraps to an `*internetdata.Error`, so `errors.As` into one finds `Kind == KindQuotaExceeded` too. `Lookup`, `MyIP` and a batch's entries carry a `CappedError[Result]`, `LookupASN` a `CappedError[AsnLookupResponse]` and `LookupDomain` a `CappedError[DomainLookupResponse]`. A private or reserved address and a lookup without a key never raise it. A capped answer is cached for a minute at most, and each lookup it answers raises again: a busy address costs one request a minute.
+The error unwraps to an `*internetdata.Error`, so `errors.As` into one finds `Kind == KindQuotaExceeded` too. `Lookup`, `MyIP` and a batch's entries carry a `CappedError[Result]`, `LookupASN` a `CappedError[AsnLookupResponse]` and `LookupDomain` a `CappedError[DomainLookupResponse]`. A private or reserved address never raises it. A capped answer is cached for a minute at most, and each lookup it answers raises again.
 
 ### An AS or a domain
 
@@ -83,7 +81,7 @@ domain, err := client.LookupDomain(ctx, "example.com")
 fmt.Println(domain.IsRegistered)       // true
 ```
 
-Every plan answers an AS's registration and whether a domain is registered and which record types it has. A paid plan adds the AS's whois record, its prefixes, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts, and the domain's records, the network announcing each of its addresses, the other domains on its first IPv4 address, its IP ranges, `is_disposable`, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `Lookup` takes an address alone: it refuses anything else as a `bad_request` before sending it.
+A free key answers an AS's registry row, and whether a domain is registered and which record types it has. The Data plan adds the AS's whois record, its prefixes, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts, and the domain's records, the network announcing each of its addresses, the other domains on its first IPv4 address, its IP ranges, `is_disposable`, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `Lookup` takes an address alone: it refuses anything else as a `bad_request` before sending it.
 
 ### Your own address
 
@@ -92,7 +90,7 @@ result, err := client.MyIP(ctx)
 fmt.Println(result.IP)   // the address we saw this call come from
 ```
 
-Same answer `Lookup` would give for that address, and the same cost against your allowance. It's deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `Lookup` would give for that address, and the same count against your quota. It's deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -101,10 +99,10 @@ acct, err := client.MyEntitlement(ctx)
 fmt.Println(acct.Plan.Key)         // data_4
 fmt.Println(acct.Plan.Name)        // Data, the name to show
 fmt.Println(acct.Usage.Requests)   // 580
-fmt.Println(acct.Usage.WindowEnd)  // when the allowance resets
+fmt.Println(acct.Usage.WindowEnd)  // when the quota resets
 ```
 
-Usage is counted against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period; it's the same number a lookup is gated on. `HardLimit` is nil on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `WindowStart` to `WindowEnd`: the same number a lookup is gated on. `HardLimit` is where answers stop (on the free plan, the quota); nil means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 ### Batch lookup
 
@@ -122,7 +120,7 @@ for ip, result := range results {
 }
 ```
 
-Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address answered with the basics because your lookups are used up carries a `*internetdata.CappedError[internetdata.Result]` as its `Err`, holding that answer, and the batch still returns.
+Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address the quota did not cover carries a `quota_exceeded` `*internetdata.Error` as its `Err`, never retried, and one whose `cap_reached` is `true` (none is today) a `*internetdata.CappedError[internetdata.Result]`, holding that answer. The batch still returns.
 
 Pass as many addresses as you like; splitting them into chunks is the library's job. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
@@ -137,7 +135,7 @@ Every request names the SDK in its `User-Agent`, `internetdata-go/<version>`, ob
 
 ### A visitor's user agent
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan or a free key's full answers) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
+Pass the `User-Agent` of the request you are deciding on, and with every field (the Data plan) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
 
 ```go
 result, err := client.Lookup(ctx, ip, internetdata.UserAgent(r.UserAgent()))
@@ -150,14 +148,14 @@ results, err := client.LookupBatch(ctx, ips, internetdata.UserAgents(map[string]
 }))
 ```
 
-The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil in the basics, a lookup without a key's and a free key's past its full answers for the day, and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
+The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil in the basics, a free key's answer, and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
 
 ### Caching
 
 Address lookups are cached by default, so repeat lookups of the same address are free:
 
 ```go
-client, err := internetdata.New()
+client, err := internetdata.New(internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY")))
 
 result, err := client.Lookup(ctx, "146.70.116.130")
 fmt.Println(result.Asn.Asn)    // 9009, API request
@@ -169,8 +167,9 @@ fmt.Println(result2.Asn.Asn)   // 9009, no API request, result was cached
 You can change the default cache variables (max size, TTL, etc) on initialization, or even disable it:
 
 ```go
-client, err := internetdata.New(internetdata.WithCache(50_000, 6*time.Hour))
-clientNoCache, err := internetdata.New(internetdata.WithoutCache())
+key := internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY"))
+client, err := internetdata.New(key, internetdata.WithCache(50_000, 6*time.Hour))
+clientNoCache, err := internetdata.New(key, internetdata.WithoutCache())
 ```
 
 ### Private and reserved addresses
@@ -212,7 +211,7 @@ if errors.As(err, &apiErr) {
 
 `Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A lookup's `Message` is the API's explanation. A database call's is its `rc`, which is what separates two refusals that share a status: `NOT_LICENSED` means buy it, `LICENSE_EXPIRED` means renew it, and `IP_NOT_ALLOWED` means the call came from an address the key or its organization does not allow, and all three are `403`.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`. The library retries rate limits for you, but never `quota_exceeded`. A lookup without a key from an address that has used the day's allowance is answered a 429 without `Retry-After`: its `Message` says where to get a free key, and a key, or the next UTC day, is the way out. An answer with `cap_reached: true` raises `quota_exceeded` too, with status 200 and the answer in a `*internetdata.CappedError`: [above](#when-your-lookups-are-used-up).
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets. The library retries rate limits for you, but never `quota_exceeded`. An answer whose `cap_reached` is `true` (none today) raises `quota_exceeded` too, with status 200 and the answer in a `*internetdata.CappedError`: [above](#when-your-quota-is-spent).
 
 ### Databases
 
@@ -378,13 +377,13 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a lookup without a key gets, and the basics a capped answer carries in its `CappedError`, leave out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record. A `nil` pointer means "not in this answer", not "checked, and no": each of those reads `nil` when the answer leaves it out, never `false`, `""` or an empty struct. An answer to a key carries `CapReached`, false while it has every field.
+Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a free key gets, leave out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record. A `nil` pointer means "not in this answer", not "checked, and no": each of those reads `nil` when the answer leaves it out, never `false`, `""` or an empty struct. `CapReached` is `false` on every answer: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered, and the member stays for the clients that read it.
 
 ```go
 internetdata.BoolValue(result.IsVpn)        // when you only want the flag
 result.IsVpn == nil                         // in the basics: not in this answer
-result.Company == nil                       // the company is a full answer's
-internetdata.BoolValue(result.CapReached)   // false on any answer a lookup returns
+result.Company == nil                       // the company is the Data plan's
+internetdata.BoolValue(result.CapReached)   // false on every answer
 ```
 
 ## Other Libraries

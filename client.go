@@ -2,13 +2,14 @@
 // API: what every InternetData database says about an IP address, an AS or a
 // domain, and the licensed databases themselves, downloaded as CSV.GZ or MMDB.
 //
-// Start with New and Client.Lookup. No API key is needed to try it: without one
-// a lookup answers the basics, and a free key answers every field on its
-// organization's first lookups each UTC day. Once an organization's lookups with
-// every field are used up, the API answers a key with the basics and
-// cap_reached true, and each lookup returns a CappedError holding that answer
-// instead of handing it back as one with every field. A batch needs a paid
-// plan, and Client.Database a key carrying the db.download scope.
+// Start with New, WithAPIKey and Client.Lookup. Create a free key in the
+// console at https://app.internetdata.io: it answers the basics on its
+// organization's quota, and past the quota each lookup returns a quota_exceeded
+// Error until the quota resets. The Data plan answers every field. An answer
+// whose cap_reached is true (none does today) is returned as a CappedError
+// holding it, so a program never runs on without the fields it was built on. A
+// batch needs a paid plan, and Client.Database a key carrying the db.download
+// scope.
 package internetdata
 
 import (
@@ -76,8 +77,7 @@ type Client struct {
 	retries     int
 }
 
-// New builds a client. With no options it queries the production API without
-// a key.
+// New builds a client for the production API. Pass WithAPIKey to authenticate.
 func New(opts ...Option) (*Client, error) {
 	cfg := config{
 		baseURL:     DefaultBaseURL,
@@ -129,11 +129,11 @@ func New(opts ...Option) (*Client, error) {
 // served, then cached for this client. Treat the answer as read only: repeat
 // lookups of one address hand back the same cached pointers.
 //
-// An answer whose cap_reached is true, the basics a key gets once its
-// organization's lookups with every field are used up, is returned as a
-// *CappedError holding it, and never retried. It is cached for a minute at
-// most, and each lookup it answers returns the error again. A bogon and an
-// answer without a key are never capped.
+// An answer whose cap_reached is true (none is today: a key past its
+// organization's quota is refused with a 429, a quota_exceeded Error) is
+// returned as a *CappedError holding it, and never retried. It is cached for a
+// minute at most, and each lookup it answers returns the error again. A bogon is
+// never capped.
 //
 // Calls that miss the cache while a request for their address is in flight, a
 // batch's included, await that request rather than sending their own, and take
@@ -215,8 +215,8 @@ func (c *Client) serve(ctx context.Context, key answerKey, retries int) (*Result
 
 // MyIP looks up the address this client is calling from.
 //
-// The answer is the one Lookup would give for that address, and it costs the
-// same against your allowance, a capped one included. The address is the one our edge observed, so a
+// The answer is the one Lookup would give for that address, and it counts the
+// same against your quota. The address is the one our edge observed, so a
 // call made through a proxy or a VPN reports the exit it left through rather
 // than the machine that made it - usually the point of asking.
 //
@@ -320,12 +320,11 @@ func (c *Client) LookupDomain(
 // has to line two lists up. An address that fails carries its error as its
 // value, a capped answer's *CappedError included, so one bad entry cannot lose
 // the rest of the answers: the API reports
-// a per-entry failure with the status the single lookup would have answered,
-// and a chunk that fails as a whole marks every address in it. POST /batch
-// needs a paid plan: without a key every address in a request of two or more
-// carries a KindUnauthorized error, and a free-plan key's request of two or
-// more a KindBadRequest (HTTP 402). A request of one address is answered as
-// its lookup would be. The returned error is reserved for the batch as a
+// a per-entry failure with the status the single lookup would have answered
+// (a 429 there is a KindQuotaExceeded error, never retried), and a chunk that
+// fails as a whole marks every address in it. POST /batch needs a paid plan: a
+// free-plan key's request of two or more is a KindBadRequest (HTTP 402). A
+// request of one address is answered as its lookup would be. The returned error is reserved for the batch as a
 // whole failing: the context canceled, or a Concurrency below 1 or negative
 // Retries, refused before any request.
 //
@@ -610,9 +609,9 @@ func (c *Client) IsBogon(ip string) bool {
 }
 
 // BatchResult is one address's outcome within a batch. Exactly one of Result
-// and Err is set. An address answered with the basics because its
-// organization's lookups with every field are used up carries a *CappedError of
-// Result as its Err, holding the answer.
+// and Err is set. An address the quota did not cover carries a KindQuotaExceeded
+// *Error as its Err, and one whose cap_reached is true (none is today) a
+// *CappedError of Result, holding the answer.
 type BatchResult struct {
 	Result *Result
 	Err    error
@@ -627,9 +626,10 @@ func entry(result *Result, err error) BatchResult {
 // Option configures a Client.
 type Option func(*config) error
 
-// WithAPIKey authenticates as the key's organization. Which fields a lookup
-// answers with, and how many lookups are allowed, follow the key's plan; which
-// databases are listed, and which of them may be downloaded, follow its
+// WithAPIKey authenticates as the key's organization. Create a free key in the
+// console at https://app.internetdata.io. Which fields a lookup answers with,
+// and how many lookups the organization's quota covers, follow the key's plan;
+// which databases are listed, and which of them may be downloaded, follow its
 // licenses.
 //
 // The database calls need a key carrying the db.download scope. Keys are
@@ -782,7 +782,7 @@ func Timeout(d time.Duration) LookupOption {
 }
 
 // UserAgent sends the User-Agent header of the request you are deciding on with
-// this call. With every field, on a paid plan or a free key's full answers, the
+// this call. With every field, on a paid plan, the
 // answer then carries UserAgent: the agent it names, and whether this address
 // bears that out. The basics never carry one. An empty agent is none; a long one is sent
 // whole, and the API reads its first 1024 characters.
@@ -986,7 +986,7 @@ func apexOf(baseURL string) string {
 }
 
 // Backs off exponentially, except that a server-supplied Retry-After wins over
-// the schedule. A 429 WITHOUT that header is a spent allowance rather than a
+// the schedule. A 429 WITHOUT that header is a spent quota rather than a
 // throttle and is not retried at all, which Error.Retryable decides.
 func withRetry[T any](ctx context.Context, retries int, attempt func() (T, error)) (T, error) {
 	var zero T

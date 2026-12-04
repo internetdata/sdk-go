@@ -209,28 +209,28 @@ func (e OauthAuthorizeParamsCodeChallengeMethod) Valid() bool {
 
 // AbuseContact Where to report abuse, from IP Abuse Contact.
 type AbuseContact struct {
-	// Address Its postal address. On a paid plan or a free key's full answers.
+	// Address Its postal address. On a paid plan.
 	Address *string `json:"address,omitempty"`
 
-	// Country ISO 3166 country code. On a paid plan or a free key's full answers.
+	// Country ISO 3166 country code. On a paid plan.
 	Country *string `json:"country,omitempty"`
 
-	// Email Where to report abuse from the address. On a paid plan or a free key's full answers.
+	// Email Where to report abuse from the address. On a paid plan.
 	Email string `json:"email"`
 
-	// Name The contact. On a paid plan or a free key's full answers.
+	// Name The contact. On a paid plan.
 	Name *string `json:"name,omitempty"`
 
-	// Network The registry block it was derived from. On a paid plan or a free key's full answers.
+	// Network The registry block it was derived from. On a paid plan.
 	Network *string `json:"network,omitempty"`
 
-	// Phone Its phone number. On a paid plan or a free key's full answers.
+	// Phone Its phone number. On a paid plan.
 	Phone *string `json:"phone,omitempty"`
 
-	// UnvalidatedSince Since when it has not. On a paid plan or a free key's full answers.
+	// UnvalidatedSince Since when it has not. On a paid plan.
 	UnvalidatedSince *string `json:"unvalidated_since,omitempty"`
 
-	// Validated ARIN reports the contact answered its yearly validation. On a paid plan or a free key's full answers.
+	// Validated ARIN reports the contact answered its yearly validation. On a paid plan.
 	Validated *bool `json:"validated,omitempty"`
 }
 
@@ -378,7 +378,7 @@ type Asn struct {
 	// RpkiStatus The announcement's RPKI status.
 	RpkiStatus *string `json:"rpki_status,omitempty"`
 
-	// Type The kind of network it runs. On a paid plan or a free key's full answers.
+	// Type The kind of network it runs. On a paid plan.
 	Type *string `json:"type,omitempty"`
 }
 
@@ -399,7 +399,7 @@ type AsnLookupResponse struct {
 	// Asn The AS number.
 	Asn int `json:"asn"`
 
-	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
+	// CapReached On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Country The country its registry assigned it to.
@@ -408,7 +408,7 @@ type AsnLookupResponse struct {
 	// Domain Its operator's domain.
 	Domain string `json:"domain"`
 
-	// Downstreams Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+	// Downstreams Those AS numbers, ascending, up to 20000. On a paid plan.
 	Downstreams *[]int `json:"downstreams,omitempty"`
 
 	// HostedDomains `reverse_asn` under its name before 2026-12-02, the same object, served beside it until the next major version.
@@ -419,58 +419,58 @@ type AsnLookupResponse struct {
 	// Name Its operator.
 	Name string `json:"name"`
 
-	// NumDownstreams How many AS numbers it provides transit to. On a paid plan or a free key's full answers.
+	// NumDownstreams How many AS numbers it provides transit to. On a paid plan.
 	NumDownstreams *int `json:"num_downstreams,omitempty"`
 
-	// NumIps IPv4 addresses it announces. On a paid plan or a free key's full answers.
+	// NumIps IPv4 addresses it announces. On a paid plan.
 	NumIps *int `json:"num_ips,omitempty"`
 
-	// NumPeers How many AS numbers it exchanges its own and its customers' routes with. On a paid plan or a free key's full answers.
+	// NumPeers How many AS numbers it exchanges its own and its customers' routes with. On a paid plan.
 	NumPeers *int `json:"num_peers,omitempty"`
 
-	// NumPrefixes4 IPv4 prefixes it announces. On a paid plan or a free key's full answers.
+	// NumPrefixes4 IPv4 prefixes it announces. On a paid plan.
 	NumPrefixes4 *int `json:"num_prefixes4,omitempty"`
 
-	// NumPrefixes6 IPv6 prefixes it announces. On a paid plan or a free key's full answers.
+	// NumPrefixes6 IPv6 prefixes it announces. On a paid plan.
 	NumPrefixes6 *int `json:"num_prefixes6,omitempty"`
 
-	// NumUpstreams How many AS numbers it gets transit from. On a paid plan or a free key's full answers.
+	// NumUpstreams How many AS numbers it gets transit from. On a paid plan.
 	NumUpstreams *int `json:"num_upstreams,omitempty"`
 
-	// Peers Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+	// Peers Those AS numbers, ascending, up to 20000. On a paid plan.
 	Peers *[]int `json:"peers,omitempty"`
 
-	// Prefixes What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan or a free key's full answers.
+	// Prefixes What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan.
 	Prefixes *[]AsnPrefix `json:"prefixes,omitempty"`
 
-	// Rank Its rank in ASN Extended, by customer cone, 1 the largest; `0` for an AS seen in no AS path. On a paid plan or a free key's full answers.
+	// Rank Its rank in ASN Extended, by customer cone, 1 the largest; `0` for an AS seen in no AS path. On a paid plan.
 	Rank *int `json:"rank,omitempty"`
 
 	// Registry The registry that allocated it.
 	Registry string `json:"registry"`
 
-	// ReverseAsn From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+	// ReverseAsn From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan.
 	ReverseAsn *ReverseAsn `json:"reverse_asn,omitempty"`
 
-	// RpkiInvalid Invalid. On a paid plan or a free key's full answers.
+	// RpkiInvalid Invalid. On a paid plan.
 	RpkiInvalid *int `json:"rpki_invalid,omitempty"`
 
-	// RpkiNotFound With no RPKI record. On a paid plan or a free key's full answers.
+	// RpkiNotFound With no RPKI record. On a paid plan.
 	RpkiNotFound *int `json:"rpki_not_found,omitempty"`
 
-	// RpkiValid Its announcements RPKI calls valid. On a paid plan or a free key's full answers.
+	// RpkiValid Its announcements RPKI calls valid. On a paid plan.
 	RpkiValid *int `json:"rpki_valid,omitempty"`
 
-	// Tier1 Whether it is one of the transit-free networks at the top of the hierarchy, which get transit from no one and peer with each other. On a paid plan or a free key's full answers.
+	// Tier1 Whether it is one of the transit-free networks at the top of the hierarchy, which get transit from no one and peer with each other. On a paid plan.
 	Tier1 *bool `json:"tier1,omitempty"`
 
-	// Type The kind of network it runs. On a paid plan or a free key's full answers.
+	// Type The kind of network it runs. On a paid plan.
 	Type *string `json:"type,omitempty"`
 
-	// Upstreams Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+	// Upstreams Those AS numbers, ascending, up to 20000. On a paid plan.
 	Upstreams *[]int `json:"upstreams,omitempty"`
 
-	// Whois Its ASN Whois record, every column, empty where the registry states nothing. On a paid plan or a free key's full answers.
+	// Whois Its ASN Whois record, every column, empty where the registry states nothing. On a paid plan.
 	Whois *map[string]string `json:"whois,omitempty"`
 }
 
@@ -689,16 +689,16 @@ type CohostedDomains struct {
 
 // Company Who uses the address, from IP Company.
 type Company struct {
-	// Country ISO 3166 country code. On a paid plan or a free key's full answers.
+	// Country ISO 3166 country code. On a paid plan.
 	Country *string `json:"country,omitempty"`
 
 	// Domain Their domain.
 	Domain string `json:"domain"`
 
-	// Name Who uses the address. On a paid plan or a free key's full answers.
+	// Name Who uses the address. On a paid plan.
 	Name string `json:"name"`
 
-	// Type What kind of organization: hosting, isp, business, education, government. On a paid plan or a free key's full answers.
+	// Type What kind of organization: hosting, isp, business, education, government. On a paid plan.
 	Type *string `json:"type,omitempty"`
 }
 
@@ -934,7 +934,7 @@ type DNSResolverDetail struct {
 	RecursionAvailable *bool `json:"recursion_available,omitempty"`
 }
 
-// DomainBacklinks The registered domains whose home page links to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
+// DomainBacklinks The registered domains whose home page links to this one, how many and the 10 most popular. On a paid plan.
 type DomainBacklinks struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -943,7 +943,7 @@ type DomainBacklinks struct {
 	Total int `json:"total"`
 }
 
-// DomainCompany The company IP Company names by the domain, else by its registrable domain: the same company an address lookup shows for its addresses. On a paid plan or a free key's full answers.
+// DomainCompany The company IP Company names by the domain, else by its registrable domain: the same company an address lookup shows for its addresses. On a paid plan.
 type DomainCompany struct {
 	// Country ISO 3166 country code, the one most of its addresses carry.
 	Country string `json:"country"`
@@ -958,7 +958,7 @@ type DomainCompany struct {
 	Type string `json:"type"`
 }
 
-// DomainDNS Its records in Domain DNS, up to 100 a type. On a paid plan or a free key's full answers.
+// DomainDNS Its records in Domain DNS, up to 100 a type. On a paid plan.
 type DomainDNS struct {
 	A     []DNSAddressRecord `json:"a"`
 	Aaaa  []DNSAddressRecord `json:"aaaa"`
@@ -988,7 +988,7 @@ type DomainIPRange struct {
 	Range string `json:"range"`
 }
 
-// DomainIPRanges The organization's IP ranges, from Domain IP Ranges. On a paid plan or a free key's full answers.
+// DomainIPRanges The organization's IP ranges, from Domain IP Ranges. On a paid plan.
 type DomainIPRanges struct {
 	// Domain The organization's domain.
 	Domain string `json:"domain"`
@@ -1008,10 +1008,10 @@ type DomainIPRanges struct {
 
 // DomainLookupResponse What every database says about one domain.
 type DomainLookupResponse struct {
-	// Backlinks The registered domains whose home page links to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	// Backlinks The registered domains whose home page links to this one, how many and the 10 most popular. On a paid plan.
 	Backlinks *DomainBacklinks `json:"backlinks,omitempty"`
 
-	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
+	// CapReached On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// CohostedDomains `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
@@ -1019,13 +1019,13 @@ type DomainLookupResponse struct {
 	// Deprecated: use ReverseIP.
 	CohostedDomains *CohostedDomains `json:"cohosted_domains,omitempty"`
 
-	// Company The company IP Company names by the domain, else by its registrable domain: the same company an address lookup shows for its addresses. On a paid plan or a free key's full answers.
+	// Company The company IP Company names by the domain, else by its registrable domain: the same company an address lookup shows for its addresses. On a paid plan.
 	Company *DomainCompany `json:"company,omitempty"`
 
-	// Disposable `{}` when `is_disposable` is false. On a paid plan or a free key's full answers.
+	// Disposable `{}` when `is_disposable` is false. On a paid plan.
 	Disposable *DisposableDetail `json:"disposable,omitempty"`
 
-	// DNS Its records in Domain DNS, up to 100 a type. On a paid plan or a free key's full answers.
+	// DNS Its records in Domain DNS, up to 100 a type. On a paid plan.
 	DNS *DomainDNS `json:"dns,omitempty"`
 
 	// Domain The domain, lowercase and in punycode.
@@ -1046,35 +1046,35 @@ type DomainLookupResponse struct {
 	// HasNs NS records.
 	HasNs bool `json:"has_ns"`
 
-	// Hosting The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]` where it resolves to none. On a paid plan or a free key's full answers.
+	// Hosting The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]` where it resolves to none. On a paid plan.
 	Hosting *[]DomainHost `json:"hosting,omitempty"`
 
-	// IPRanges The organization's IP ranges, from Domain IP Ranges. On a paid plan or a free key's full answers.
+	// IPRanges The organization's IP ranges, from Domain IP Ranges. On a paid plan.
 	IPRanges *DomainIPRanges `json:"ip_ranges,omitempty"`
 
-	// IsDisposable In Disposable Domain. On a paid plan or a free key's full answers.
+	// IsDisposable In Disposable Domain. On a paid plan.
 	IsDisposable *bool `json:"is_disposable,omitempty"`
 
 	// IsRegistered In Domain List: a registered domain.
 	IsRegistered bool `json:"is_registered"`
 
-	// Redirects The registered domains whose home page redirects to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	// Redirects The registered domains whose home page redirects to this one, how many and the 10 most popular. On a paid plan.
 	Redirects *DomainRedirects `json:"redirects,omitempty"`
 
-	// ReverseIP From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	// ReverseIP From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan.
 	ReverseIP *DomainReverseIP `json:"reverse_ip,omitempty"`
 
-	// ReverseMx From Reverse MX: the registered domains using the domain as their mail server, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	// ReverseMx From Reverse MX: the registered domains using the domain as their mail server, how many and the 10 most popular. On a paid plan.
 	ReverseMx *DomainReverseMx `json:"reverse_mx,omitempty"`
 
-	// ReverseNs From Reverse NS: the registered domains using the domain as their nameserver, how many and the 10 most popular. On a paid plan or a free key's full answers.
+	// ReverseNs From Reverse NS: the registered domains using the domain as their nameserver, how many and the 10 most popular. On a paid plan.
 	ReverseNs *DomainReverseNs `json:"reverse_ns,omitempty"`
 
-	// Web What our crawl last read of the domain's own home page, every member empty where it holds none. On a paid plan or a free key's full answers.
+	// Web What our crawl last read of the domain's own home page, every member empty where it holds none. On a paid plan.
 	Web *DomainWeb `json:"web,omitempty"`
 }
 
-// DomainRedirects The registered domains whose home page redirects to this one, how many and the 10 most popular. On a paid plan or a free key's full answers.
+// DomainRedirects The registered domains whose home page redirects to this one, how many and the 10 most popular. On a paid plan.
 type DomainRedirects struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -1083,7 +1083,7 @@ type DomainRedirects struct {
 	Total int `json:"total"`
 }
 
-// DomainReverseIP From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan or a free key's full answers.
+// DomainReverseIP From Reverse IP: the other registered domains on the domain's first IPv4 address, how many and the 10 most popular. On a paid plan.
 type DomainReverseIP struct {
 	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -1095,7 +1095,7 @@ type DomainReverseIP struct {
 	Total int `json:"total"`
 }
 
-// DomainReverseMx From Reverse MX: the registered domains using the domain as their mail server, how many and the 10 most popular. On a paid plan or a free key's full answers.
+// DomainReverseMx From Reverse MX: the registered domains using the domain as their mail server, how many and the 10 most popular. On a paid plan.
 type DomainReverseMx struct {
 	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -1104,7 +1104,7 @@ type DomainReverseMx struct {
 	Total int `json:"total"`
 }
 
-// DomainReverseNs From Reverse NS: the registered domains using the domain as their nameserver, how many and the 10 most popular. On a paid plan or a free key's full answers.
+// DomainReverseNs From Reverse NS: the registered domains using the domain as their nameserver, how many and the 10 most popular. On a paid plan.
 type DomainReverseNs struct {
 	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -1113,7 +1113,7 @@ type DomainReverseNs struct {
 	Total int `json:"total"`
 }
 
-// DomainWeb What our crawl last read of the domain's own home page, every member empty where it holds none. On a paid plan or a free key's full answers.
+// DomainWeb What our crawl last read of the domain's own home page, every member empty where it holds none. On a paid plan.
 type DomainWeb struct {
 	// Description An English page's description.
 	Description string `json:"description"`
@@ -1200,8 +1200,7 @@ type EntitlementError struct {
 type EntitlementPlan struct {
 	// Key The plan the organization is on, as an identifier that is never
 	// renamed or reused: `free` for the free plan, or a paid plan's key.
-	// Compare against it and show `name`. On `free`, usage counts the UTC
-	// day's lookups answered with every field. The Data plan is a key
+	// Compare against it and show `name`. The Data plan is a key
 	// per quota (`data_1`, `data_2` and on), each named Data.
 	//
 	//
@@ -1233,10 +1232,11 @@ type EntitlementPlanTier string
 
 // EntitlementUsage defines model for EntitlementUsage.
 type EntitlementUsage struct {
-	// HardLimit Where full answers stop: past it, a paid key is answered with
-	// the basics and `cap_reached: true`, uncharged, until the
-	// window ends or the cap is raised. `null` means never, which is the
-	// normal state of an uncapped paid plan and is not the same as zero.
+	// HardLimit Where the plan's answers stop: past it, a key is refused with a
+	// `429` without `Retry-After`, uncharged, until the window ends or
+	// the cap is raised. On the free plan it is the quota. `null` means
+	// never, which is the
+	// normal state of a paid plan with no overage cap and is not the same as zero.
 	// Above the quota and below this, requests are served and billed as
 	// overage.
 	HardLimit *int64 `json:"hard_limit"`
@@ -1248,12 +1248,10 @@ type EntitlementUsage struct {
 	// API gates on, and it can lag by a few seconds.
 	Requests int64 `json:"requests"`
 
-	// WindowEnd When the allowance next resets. On the free plan, the start of the
-	// next UTC day.
+	// WindowEnd When the quota next resets.
 	WindowEnd time.Time `json:"window_end"`
 
-	// WindowStart When the current allowance period began. On the free plan, the
-	// start of the UTC day.
+	// WindowStart When the current quota's window began.
 	WindowStart time.Time `json:"window_start"`
 }
 
@@ -1287,10 +1285,10 @@ type Identity struct {
 
 // Location Where the address is.
 type Location struct {
-	// AccuracyRadius Radius in km holding the true location with 67% confidence. On a paid plan or a free key's full answers.
+	// AccuracyRadius Radius in km holding the true location with 67% confidence. On a paid plan.
 	AccuracyRadius *int `json:"accuracy_radius,omitempty"`
 
-	// City City. On a paid plan or a free key's full answers.
+	// City City. On a paid plan.
 	City *string `json:"city,omitempty"`
 
 	// Continent Continent code.
@@ -1314,7 +1312,7 @@ type Location struct {
 	// CurrencySymbol Currency symbol.
 	CurrencySymbol string `json:"currency_symbol"`
 
-	// DmaCode US TV market (DMA) code. On a paid plan or a free key's full answers.
+	// DmaCode US TV market (DMA) code. On a paid plan.
 	DmaCode *string `json:"dma_code,omitempty"`
 
 	// FlagEmoji The country's flag.
@@ -1323,25 +1321,25 @@ type Location struct {
 	// FlagUnicode Its code points, `U+1F1E6 U+1F1F9`.
 	FlagUnicode string `json:"flag_unicode"`
 
-	// GeonameID GeoNames ID of the city. On a paid plan or a free key's full answers.
+	// GeonameID GeoNames ID of the city. On a paid plan.
 	GeonameID *string `json:"geoname_id,omitempty"`
 
-	// LastChanged The day the range's location last changed. On a paid plan or a free key's full answers.
+	// LastChanged The day the range's location last changed. On a paid plan.
 	LastChanged *string `json:"last_changed,omitempty"`
 
-	// Latitude Latitude of the city. On a paid plan or a free key's full answers.
+	// Latitude Latitude of the city. On a paid plan.
 	Latitude *float32 `json:"latitude,omitempty"`
 
-	// Longitude Longitude of the city. On a paid plan or a free key's full answers.
+	// Longitude Longitude of the city. On a paid plan.
 	Longitude *float32 `json:"longitude,omitempty"`
 
-	// PostalCode Postal code. On a paid plan or a free key's full answers.
+	// PostalCode Postal code. On a paid plan.
 	PostalCode *string `json:"postal_code,omitempty"`
 
-	// Region Region (state or province). On a paid plan or a free key's full answers.
+	// Region Region (state or province). On a paid plan.
 	Region *string `json:"region,omitempty"`
 
-	// RegionCode ISO 3166-2 region code. On a paid plan or a free key's full answers.
+	// RegionCode ISO 3166-2 region code. On a paid plan.
 	RegionCode *string `json:"region_code,omitempty"`
 
 	// Timezone IANA timezone.
@@ -1362,28 +1360,28 @@ type LookupResponse struct {
 	// Asn The network announcing the address, from IP ASN.
 	Asn Asn `json:"asn"`
 
-	// Bittorrent `{}` when `is_bittorrent` is false. On a paid plan or a free key's full answers.
+	// Bittorrent `{}` when `is_bittorrent` is false. On a paid plan.
 	Bittorrent *BitTorrentDetail `json:"bittorrent,omitempty"`
 
-	// Bot `{}` when `is_bot` is false. On a paid plan or a free key's full answers.
+	// Bot `{}` when `is_bot` is false. On a paid plan.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached On every answer to a key, and on no other: `false` while the answer has every field, `true` once its organization's allowance is used and the answer has the basics: a free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A paid key's lookups answered past it are not billed, and raising or removing the cap in Billing turns it `false` again.
+	// CapReached On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
-	// Carrier `{}` when `is_carrier` is false. On a paid plan or a free key's full answers.
+	// Carrier `{}` when `is_carrier` is false. On a paid plan.
 	Carrier *CarrierDetail `json:"carrier,omitempty"`
 
-	// Cdn `{}` when `is_cdn` is false. On a paid plan or a free key's full answers.
+	// Cdn `{}` when `is_cdn` is false. On a paid plan.
 	Cdn *ClassDetail `json:"cdn,omitempty"`
 
 	// Company Who uses the address, from IP Company.
 	Company *Company `json:"company,omitempty"`
 
-	// Dcproxy `{}` when `is_dcproxy` is false. On a paid plan or a free key's full answers.
+	// Dcproxy `{}` when `is_dcproxy` is false. On a paid plan.
 	Dcproxy *ProxyDetail `json:"dcproxy,omitempty"`
 
-	// DNSResolver `{}` when `is_dns_resolver` is false. On a paid plan or a free key's full answers.
+	// DNSResolver `{}` when `is_dns_resolver` is false. On a paid plan.
 	DNSResolver *DNSResolverDetail `json:"dns_resolver,omitempty"`
 
 	// HostedDomains `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
@@ -1391,7 +1389,7 @@ type LookupResponse struct {
 	// Deprecated: use ReverseIP.
 	HostedDomains *HostedDomains `json:"hosted_domains,omitempty"`
 
-	// Hosting `{}` when `is_hosting` is false. On a paid plan or a free key's full answers.
+	// Hosting `{}` when `is_hosting` is false. On a paid plan.
 	Hosting *ClassDetail `json:"hosting,omitempty"`
 
 	// Hostname The name the address's reverse DNS (PTR) record points to in IP RDNS, empty when it has none.
@@ -1403,88 +1401,88 @@ type LookupResponse struct {
 	// IsAnycast In Anycast IP: announced from many places at once.
 	IsAnycast bool `json:"is_anycast"`
 
-	// IsBittorrent In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan or a free key's full answers.
+	// IsBittorrent In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan.
 	IsBittorrent *bool `json:"is_bittorrent,omitempty"`
 
 	// IsBogon Reserved space, answered from the address alone.
 	IsBogon bool `json:"is_bogon"`
 
-	// IsBot In Bot IP: an automated client's address, such as a search engine's or an AI company's crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose, what it does and whether its operator vouches for the address. On a paid plan or a free key's full answers.
+	// IsBot In Bot IP: an automated client's address, such as a search engine's or an AI company's crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose, what it does and whether its operator vouches for the address. On a paid plan.
 	IsBot *bool `json:"is_bot,omitempty"`
 
-	// IsCarrier In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full answers.
+	// IsCarrier In Carrier IP: a mobile carrier's address space. On a paid plan.
 	IsCarrier *bool `json:"is_carrier,omitempty"`
 
-	// IsCdn In CDN IP: a content delivery network. On a paid plan or a free key's full answers.
+	// IsCdn In CDN IP: a content delivery network. On a paid plan.
 	IsCdn *bool `json:"is_cdn,omitempty"`
 
-	// IsDcproxy In Datacenter Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+	// IsDcproxy In Datacenter Proxy IP's 90-day window. On a paid plan.
 	IsDcproxy *bool `json:"is_dcproxy,omitempty"`
 
-	// IsDNSResolver In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's full answers.
+	// IsDNSResolver In DNS Resolver IP: an open DNS resolver answered here. On a paid plan.
 	IsDNSResolver *bool `json:"is_dns_resolver,omitempty"`
 
-	// IsHosting In Hosting IP: a hosting or cloud network. On a paid plan or a free key's full answers.
+	// IsHosting In Hosting IP: a hosting or cloud network. On a paid plan.
 	IsHosting *bool `json:"is_hosting,omitempty"`
 
-	// IsMobproxy In Mobile Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+	// IsMobproxy In Mobile Proxy IP's 90-day window. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
-	// IsPubproxy In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a paid plan or a free key's full answers.
+	// IsPubproxy In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a paid plan.
 	IsPubproxy *bool `json:"is_pubproxy,omitempty"`
 
 	// IsRelay In Relay IP: an anonymizing relay such as iCloud Private Relay.
 	IsRelay bool `json:"is_relay"`
 
-	// IsResproxy In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan or a free key's full answers.
+	// IsResproxy In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan.
 	IsResproxy *bool `json:"is_resproxy,omitempty"`
 
-	// IsSatellite In Satellite IP: a satellite operator's address space. On a paid plan or a free key's full answers.
+	// IsSatellite In Satellite IP: a satellite operator's address space. On a paid plan.
 	IsSatellite *bool `json:"is_satellite,omitempty"`
 
-	// IsSMTP In SMTP IP: a mail server answered here. On a paid plan or a free key's full answers.
+	// IsSMTP In SMTP IP: a mail server answered here. On a paid plan.
 	IsSMTP *bool `json:"is_smtp,omitempty"`
 
-	// IsSSH In SSH IP: an SSH server answered here. On a paid plan or a free key's full answers.
+	// IsSSH In SSH IP: an SSH server answered here. On a paid plan.
 	IsSSH *bool `json:"is_ssh,omitempty"`
 
 	// IsTor In Tor IP: a Tor exit.
 	IsTor bool `json:"is_tor"`
 
-	// IsVpn In VPN IP: a VPN service's server. On a paid plan or a free key's full answers.
+	// IsVpn In VPN IP: a VPN service's server. On a paid plan.
 	IsVpn *bool `json:"is_vpn,omitempty"`
 
-	// IsWeb In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's full answers.
+	// IsWeb In Web IP: a web server answered here on port 80 or 443. On a paid plan.
 	IsWeb *bool `json:"is_web,omitempty"`
 
 	// Location Where the address is.
 	Location Location `json:"location"`
 
-	// Mobproxy `{}` when `is_mobproxy` is false. On a paid plan or a free key's full answers.
+	// Mobproxy `{}` when `is_mobproxy` is false. On a paid plan.
 	Mobproxy *ProxyDetail `json:"mobproxy,omitempty"`
 
-	// Pubproxy `{}` when `is_pubproxy` is false. On a paid plan or a free key's full answers.
+	// Pubproxy `{}` when `is_pubproxy` is false. On a paid plan.
 	Pubproxy *PubproxyDetail `json:"pubproxy,omitempty"`
 
 	// Relay Relay IP's row, `{}` when `is_relay` is false.
 	Relay ClassDetail `json:"relay"`
 
-	// Resproxy `{}` when `is_resproxy` is false. On a paid plan or a free key's full answers.
+	// Resproxy `{}` when `is_resproxy` is false. On a paid plan.
 	Resproxy *ProxyDetail `json:"resproxy,omitempty"`
 
-	// ReverseIP From Reverse IP: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full answers.
+	// ReverseIP From Reverse IP: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan.
 	ReverseIP *ReverseIP `json:"reverse_ip,omitempty"`
 
-	// Rwhois IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full answers.
+	// Rwhois IP RWHOIS's most specific network covering the address. On a paid plan.
 	Rwhois *Rwhois `json:"rwhois,omitempty"`
 
-	// Satellite `{}` when `is_satellite` is false. On a paid plan or a free key's full answers.
+	// Satellite `{}` when `is_satellite` is false. On a paid plan.
 	Satellite *SatelliteDetail `json:"satellite,omitempty"`
 
-	// SMTP `{}` when `is_smtp` is false. On a paid plan or a free key's full answers.
+	// SMTP `{}` when `is_smtp` is false. On a paid plan.
 	SMTP *SMTPDetail `json:"smtp,omitempty"`
 
-	// SSH `{}` when `is_ssh` is false. On a paid plan or a free key's full answers.
+	// SSH `{}` when `is_ssh` is false. On a paid plan.
 	SSH *SSHDetail `json:"ssh,omitempty"`
 
 	// Tor Tor IP's row, `{}` when `is_tor` is false.
@@ -1493,13 +1491,13 @@ type LookupResponse struct {
 	// UserAgent When the request sent `user_agent`, with every field, the agent it names and whether this address bears it out. Absent otherwise.
 	UserAgent *UserAgentVerdict `json:"user_agent,omitempty"`
 
-	// Vpn VPN IP's row, `{}` when `is_vpn` is false. On a paid plan or a free key's full answers.
+	// Vpn VPN IP's row, `{}` when `is_vpn` is false. On a paid plan.
 	Vpn *ClassDetail `json:"vpn,omitempty"`
 
-	// Web A row per port that answered, lowest first; `[]` when `is_web` is false. On a paid plan or a free key's full answers.
+	// Web A row per port that answered, lowest first; `[]` when `is_web` is false. On a paid plan.
 	Web *[]WebDetail `json:"web,omitempty"`
 
-	// Whois IP Whois's most specific record covering the address. On a paid plan or a free key's full answers.
+	// Whois IP Whois's most specific record covering the address. On a paid plan.
 	Whois *Whois `json:"whois,omitempty"`
 }
 
@@ -1585,7 +1583,7 @@ type PubproxyDetail struct {
 	Protocols *[]string `json:"protocols,omitempty"`
 }
 
-// ReverseAsn From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+// ReverseAsn From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its database lists up to 1,000 an AS. On a paid plan.
 type ReverseAsn struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains *[]string `json:"domains,omitempty"`
@@ -1594,7 +1592,7 @@ type ReverseAsn struct {
 	Total int `json:"total"`
 }
 
-// ReverseIP From Reverse IP: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full answers.
+// ReverseIP From Reverse IP: how many registered domains resolve to the address, and the 10 most popular. Its database lists up to 1,000 an address. On a paid plan.
 type ReverseIP struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains *[]string `json:"domains,omitempty"`
@@ -1612,7 +1610,7 @@ type RevokeRequest struct {
 	Token string `json:"token"`
 }
 
-// Rwhois IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full answers.
+// Rwhois IP RWHOIS's most specific network covering the address. On a paid plan.
 type Rwhois struct {
 	// AbuseEmail Its abuse contact.
 	AbuseEmail string `json:"abuse_email"`
@@ -1822,7 +1820,7 @@ type WebDetail struct {
 	TLSVersion string `json:"tls_version"`
 }
 
-// Whois IP Whois's most specific record covering the address. On a paid plan or a free key's full answers.
+// Whois IP Whois's most specific record covering the address. On a paid plan.
 type Whois struct {
 	// AbuseEmail The record's abuse contact.
 	AbuseEmail string `json:"abuse_email"`
@@ -1930,7 +1928,7 @@ type DatabaseMetadataV2Params struct {
 
 // LookupMyIPParams defines parameters for LookupMyIP.
 type LookupMyIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. With every field, on a paid plan or a free key's full answers, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. With every field, on a paid plan, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -1963,7 +1961,7 @@ type OauthAuthorizeParamsCodeChallengeMethod string
 
 // LookupIPParams defines parameters for LookupIP.
 type LookupIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. With every field, on a paid plan or a free key's full answers, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. With every field, on a paid plan, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -2162,7 +2160,7 @@ type ClientInterface interface {
 	// MyEntitlement Plan and usage
 	//
 	// Answers what the presented key is, what plan is behind it, and what has
-	// been spent against that plan's allowance in the current window.
+	// been spent against that plan's quota in the current window.
 	//
 	// Corresponds with GET /api/v1/entitlement (the `MyEntitlement` operationId).
 	MyEntitlement(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2353,8 +2351,8 @@ type ClientInterface interface {
 	// Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 	// lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 	// the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-	// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-	// the remaining items with the basics and `cap_reached` `true`, in `results`.
+	// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+	// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2366,8 +2364,8 @@ type ClientInterface interface {
 	// Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 	// lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 	// the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-	// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-	// the remaining items with the basics and `cap_reached` `true`, in `results`.
+	// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+	// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2580,8 +2578,8 @@ type ClientInterface interface {
 	// LookupIP IP lookup
 	//
 	// Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
-	// decided by the presented key; with no key, on the free plan, the answer carries the fields in the
-	// address table's free column. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+	// decided by the presented key: on the free plan the fields in the address table's free column, on a
+	// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 	// and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 	//
 	// Corresponds with GET /{ip} (the `LookupIP` operationId).
@@ -2613,7 +2611,7 @@ func (c *Client) OauthMetadata(ctx context.Context, reqEditors ...RequestEditorF
 // MyEntitlement Plan and usage
 //
 // Answers what the presented key is, what plan is behind it, and what has
-// been spent against that plan's allowance in the current window.
+// been spent against that plan's quota in the current window.
 //
 // Corresponds with GET /api/v1/entitlement (the `MyEntitlement` operationId).
 func (c *Client) MyEntitlement(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2964,8 +2962,8 @@ func (c *Client) LookupAsn(ctx context.Context, asn string, reqEditors ...Reques
 // Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 // lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 // the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-// the remaining items with the basics and `cap_reached` `true`, in `results`.
+// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2987,8 +2985,8 @@ func (c *Client) LookupBatchWithBody(ctx context.Context, contentType string, bo
 // Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 // lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 // the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-// the remaining items with the basics and `cap_reached` `true`, in `results`.
+// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3321,8 +3319,8 @@ func (c *Client) OauthTokenWithFormdataBody(ctx context.Context, body OauthToken
 // LookupIP IP lookup
 //
 // Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
-// decided by the presented key; with no key, on the free plan, the answer carries the fields in the
-// address table's free column. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+// decided by the presented key: on the free plan the fields in the address table's free column, on a
+// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 // and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 //
 // Corresponds with GET /{ip} (the `LookupIP` operationId).
@@ -4463,7 +4461,7 @@ type ClientWithResponsesInterface interface {
 	// MyEntitlementWithResponse Plan and usage
 	//
 	// Answers what the presented key is, what plan is behind it, and what has
-	// been spent against that plan's allowance in the current window.
+	// been spent against that plan's quota in the current window.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4682,8 +4680,8 @@ type ClientWithResponsesInterface interface {
 	// Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 	// lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 	// the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-	// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-	// the remaining items with the basics and `cap_reached` `true`, in `results`.
+	// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+	// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4695,8 +4693,8 @@ type ClientWithResponsesInterface interface {
 	// Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 	// lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 	// the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-	// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-	// the remaining items with the basics and `cap_reached` `true`, in `results`.
+	// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+	// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4915,8 +4913,8 @@ type ClientWithResponsesInterface interface {
 	// LookupIPWithResponse IP lookup
 	//
 	// Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
-	// decided by the presented key; with no key, on the free plan, the answer carries the fields in the
-	// address table's free column. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+	// decided by the presented key: on the free plan the fields in the address table's free column, on a
+	// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 	// and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -6529,7 +6527,7 @@ func (c *ClientWithResponses) OauthMetadataWithResponse(ctx context.Context, req
 // MyEntitlementWithResponse Plan and usage
 //
 // Answers what the presented key is, what plan is behind it, and what has
-// been spent against that plan's allowance in the current window.
+// been spent against that plan's quota in the current window.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6844,8 +6842,8 @@ func (c *ClientWithResponses) LookupAsnWithResponse(ctx context.Context, asn str
 // Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 // lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 // the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-// the remaining items with the basics and `cap_reached` `true`, in `results`.
+// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6863,8 +6861,8 @@ func (c *ClientWithResponses) LookupBatchWithBodyWithResponse(ctx context.Contex
 // Up to 1000 addresses, AS numbers and domains in one call, each answered exactly as its own
 // lookup would be and each counted as one lookup. Answers and failures are keyed by the string you sent, in
 // the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is answered as the
-// lookup it is on any plan, and charged as that lookup is. An overage cap reached part way through answers
-// the remaining items with the basics and `cap_reached` `true`, in `results`.
+// lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part way through
+// refuses each remaining item, a `429` in `errors`, as its own lookup would.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7155,8 +7153,8 @@ func (c *ClientWithResponses) OauthTokenWithFormdataBodyWithResponse(ctx context
 // LookupIPWithResponse IP lookup
 //
 // Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
-// decided by the presented key; with no key, on the free plan, the answer carries the fields in the
-// address table's free column. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+// decided by the presented key: on the free plan the fields in the address table's free column, on a
+// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 // and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 //
 // Returns a wrapper object for the known response body format(s).
