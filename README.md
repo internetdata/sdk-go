@@ -40,7 +40,7 @@ fmt.Println(result.IsTor)              // false
 
 ### The Data plan's fields
 
-The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the four proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, the company and its abuse contact, and the whois record:
+The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the five proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, the company and its abuse contact, and the whois record:
 
 ```go
 result, err := client.Lookup(ctx, "146.70.116.130")
@@ -53,6 +53,8 @@ if bot := result.Bot; bot != nil && internetdata.BoolValue(result.IsBot) {
     fmt.Println(*bot.Agents)            // [Googlebot] for a crawler's address, on the Data plan
 }
 ```
+
+`is_ispproxy` and `ispproxy` (`IsIspproxy` and `Ispproxy`) are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy.
 
 ### When your quota is spent
 
@@ -377,7 +379,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a free key gets, leave out `IsVpn`, `IsHosting`, `IsCdn`, the four proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record. A `nil` pointer means "not in this answer", not "checked, and no": each of those reads `nil` when the answer leaves it out, never `false`, `""` or an empty struct. `CapReached` is `false` on every answer: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered, and the member stays for the clients that read it.
+Beyond the members every answer carries, each field is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City` or `Abuse.Phone`. The basics, which a free key gets, leave out `IsVpn`, `IsHosting`, `IsCdn`, the five proxy flags, the eight service flags (`IsBot`, `IsCarrier`, `IsSatellite`, `IsSSH`, `IsSMTP`, `IsWeb`, `IsDNSResolver` and `IsBittorrent`), the AS's type, the company, the abuse contact, the detail behind each flag but Tor's and relay's, and the whois record. A `nil` pointer means "not in this answer", not "checked, and no": each of those reads `nil` when the answer leaves it out, never `false`, `""` or an empty struct. `CapReached` is `false` on every answer: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered, and the member stays for the clients that read it.
 
 ```go
 internetdata.BoolValue(result.IsVpn)        // when you only want the flag

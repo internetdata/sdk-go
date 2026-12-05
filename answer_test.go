@@ -505,8 +505,8 @@ func TestASeenDayKeptAStringIsHeldToAFullDate(t *testing.T) {
 		t.Fatal(err)
 	}
 	matches := regexp.MustCompile(`schemas\.(\w+)\.properties\.(\w+_seen)\.format`).FindAllStringSubmatch(string(overlay), -1)
-	if len(matches) != 23 {
-		t.Fatalf("overlay.yaml keeps %d seen days a string, want 23", len(matches))
+	if len(matches) != 25 {
+		t.Fatalf("overlay.yaml keeps %d seen days a string, want 25", len(matches))
 	}
 	held := 0
 	for _, names := range heldDates {
@@ -605,5 +605,72 @@ func TestASeenDayThatIsNoDateFailsTheCall(t *testing.T) {
 	assertKind(t, answers["45.83.91.1"].Err, KindServerError, http.StatusOK)
 	if got := answers["45.83.91.2"]; got.Err != nil || got.Result.Bot == nil || *got.Result.Bot.FirstSeen != "2026-11-21" {
 		t.Errorf("45.83.91.2 = %+v, want its answer", got)
+	}
+}
+
+// An ISP proxy's detail is read as served, its confidence a string whatever it
+// holds as BotDetail's is, and its two days are held to a full-date on a real day
+// as every other detail's are. A free answer carries neither member and a bogon's
+// both, empty.
+func TestAnIspproxyIsReadWithItsDaysHeldAndItsConfidenceAsServed(t *testing.T) {
+	ispproxyWith := func(change map[string]any) string {
+		body := corpusBody("paid-every-detail")
+		detail := maps.Clone(body["ispproxy"].(map[string]any))
+		maps.Copy(detail, change)
+		body["ispproxy"] = detail
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(encoded)
+	}
+	lookup := func(body string) (*Result, error) {
+		transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: body}
+		return fixedClient(t, transport).Lookup(t.Context(), "1.1.1.1")
+	}
+
+	result, err := lookup(ispproxyWith(nil))
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	isp := result.Ispproxy
+	if !BoolValue(result.IsIspproxy) || isp == nil || *isp.Provider != "proxyco" || *isp.ProviderName != "ProxyCo" ||
+		*isp.FirstSeen != "2026-09-05" || *isp.LastSeen != "2026-11-20" || *isp.Confidence != "medium" {
+		t.Errorf("IsIspproxy = %v, Ispproxy = %+v, want the paid-every-detail answer's", result.IsIspproxy, isp)
+	}
+
+	result, err = lookup(ispproxyWith(map[string]any{"confidence": "certain"}))
+	if err != nil {
+		t.Fatalf("Lookup with a confidence this release was not built with: %v", err)
+	}
+	if result.Ispproxy == nil || *result.Ispproxy.Confidence != "certain" {
+		t.Errorf("Ispproxy = %+v, want the confidence as served", result.Ispproxy)
+	}
+
+	for _, change := range []map[string]any{
+		{"first_seen": "2026-02-30"}, {"last_seen": "2026-11-5"}, {"first_seen": "tomorrow"}, {"last_seen": 20261120},
+		{"confidence": 7},
+	} {
+		_, err := lookup(ispproxyWith(change))
+		assertKind(t, err, KindServerError, http.StatusOK)
+	}
+
+	free, err := lookup(func() string {
+		encoded, _ := json.Marshal(corpusBody("free-answer"))
+		return string(encoded)
+	}())
+	if err != nil {
+		t.Fatalf("Lookup of a free answer: %v", err)
+	}
+	if free.IsIspproxy != nil || free.Ispproxy != nil {
+		t.Errorf("a free answer reads IsIspproxy = %v, Ispproxy = %+v, want both absent", free.IsIspproxy, free.Ispproxy)
+	}
+
+	bogon, err := newTestClient(t, newStub(nil)).Lookup(t.Context(), "10.0.0.1")
+	if err != nil {
+		t.Fatalf("Lookup of a bogon: %v", err)
+	}
+	if bogon.IsIspproxy == nil || *bogon.IsIspproxy || bogon.Ispproxy == nil || *bogon.Ispproxy != (IspproxyDetail{}) {
+		t.Errorf("a bogon reads IsIspproxy = %v, Ispproxy = %+v, want false and empty", bogon.IsIspproxy, bogon.Ispproxy)
 	}
 }

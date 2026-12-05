@@ -14,6 +14,10 @@
 # The decoder still refuses one that is no full-date on a real day (heldDates,
 # decode.go). Drop this file at the next major.
 #
+# Spec 2026.12.04 gave IspproxyDetail the same two held dates (heldDates) and a
+# confidence enum; BotDetail's confidence is a string, so this one is too, and a
+# value the spec does not list comes back as served.
+#
 # Spec 2026.12.02 deprecated hosted_domains and cohosted_domains without a
 # reason, and the generator writes its "Deprecated:" line inside the
 # description's paragraph, where staticcheck and gopls do not read it. The last
@@ -81,6 +85,12 @@ actions:
   - target: $.components.schemas.DisposableDetail.properties.first_seen.format
     remove: true
   - target: $.components.schemas.DisposableDetail.properties.last_seen.format
+    remove: true
+  - target: $.components.schemas.IspproxyDetail.properties.first_seen.format
+    remove: true
+  - target: $.components.schemas.IspproxyDetail.properties.last_seen.format
+    remove: true
+  - target: $.components.schemas.IspproxyDetail.properties.confidence.enum
     remove: true
   - target: $.components.schemas.LookupResponse.properties.hosted_domains
     update:

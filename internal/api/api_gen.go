@@ -1283,6 +1283,27 @@ type Identity struct {
 	User   AccountUser `json:"user"`
 }
 
+// IspproxyDetail ISP Proxy IP's detail: a proxy server in a datacenter, on address space an internet
+// service provider registers or announces, listed at least once in the last 90 days.
+type IspproxyDetail struct {
+	// Confidence How strongly the address is known to be an ISP proxy: `high` where a proxy service is
+	// known to sell or run it, `medium` where it runs as a proxy server whose seller isn't
+	// known, `low` where it shares a leased block with such addresses.
+	Confidence *string `json:"confidence,omitempty"`
+
+	// FirstSeen The first day the address was listed as an ISP proxy, kept while it stays listed.
+	FirstSeen *string `json:"first_seen,omitempty"`
+
+	// LastSeen The last day it was listed, earlier than the newest day once it is no longer listed.
+	LastSeen *string `json:"last_seen,omitempty"`
+
+	// Provider The proxy network's ID in its catalog, empty where unattributed.
+	Provider *string `json:"provider,omitempty"`
+
+	// ProviderName The name the catalog gives it.
+	ProviderName *string `json:"provider_name,omitempty"`
+}
+
 // Location Where the address is.
 type Location struct {
 	// AccuracyRadius Radius in km holding the true location with 67% confidence. On a paid plan.
@@ -1425,6 +1446,9 @@ type LookupResponse struct {
 	// IsHosting In Hosting IP: a hosting or cloud network. On a paid plan.
 	IsHosting *bool `json:"is_hosting,omitempty"`
 
+	// IsIspproxy In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
+	IsIspproxy *bool `json:"is_ispproxy,omitempty"`
+
 	// IsMobproxy In Mobile Proxy IP's 90-day window. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
@@ -1454,6 +1478,9 @@ type LookupResponse struct {
 
 	// IsWeb In Web IP: a web server answered here on port 80 or 443. On a paid plan.
 	IsWeb *bool `json:"is_web,omitempty"`
+
+	// Ispproxy `{}` when `is_ispproxy` is false. On a paid plan.
+	Ispproxy *IspproxyDetail `json:"ispproxy,omitempty"`
 
 	// Location Where the address is.
 	Location Location `json:"location"`

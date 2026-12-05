@@ -10,6 +10,7 @@ type (
 	LookupResponse    = api.LookupResponse
 	ClassDetail       = api.ClassDetail
 	ProxyDetail       = api.ProxyDetail
+	IspproxyDetail    = api.IspproxyDetail
 	PubproxyDetail    = api.PubproxyDetail
 	CarrierDetail     = api.CarrierDetail
 	SatelliteDetail   = api.SatelliteDetail

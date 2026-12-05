@@ -124,6 +124,7 @@ var heldRequired = map[reflect.Type][]string{
 var heldDates = map[reflect.Type][]string{
 	reflect.TypeFor[ClassDetail]():       {"last_seen"},
 	reflect.TypeFor[ProxyDetail]():       {"first_seen", "last_seen"},
+	reflect.TypeFor[IspproxyDetail]():    {"first_seen", "last_seen"},
 	reflect.TypeFor[PubproxyDetail]():    {"last_seen"},
 	reflect.TypeFor[BotDetail]():         {"first_seen", "last_seen"},
 	reflect.TypeFor[SSHDetail]():         {"first_seen", "last_seen"},
