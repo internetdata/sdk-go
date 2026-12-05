@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.2.0 - 2026-12-05
+
+### Features
+
+- Read whether an address is an ISP proxy: IsIspproxy and Ispproxy ([`5fc9cfa`](https://github.com/internetdata/sdk-go/commit/5fc9cfac958f2b05459511dc596f75dad6cb9d0b))
+
+### Fixes
+
+- Docs: a free key answers the basics on its quota, and examples pass a key ([`5757aa8`](https://github.com/internetdata/sdk-go/commit/5757aa8c795066f83565a32ceac681908ddc742c))
+
 ## 3.1.0 - 2026-12-03
 
 ### Features
