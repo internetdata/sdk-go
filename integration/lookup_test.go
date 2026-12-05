@@ -62,7 +62,9 @@ func TestALookupWithoutAKeyAnswersTheBasics(t *testing.T) {
 				t.Errorf("a keyless answer carries a paid member: is_vpn %v, vpn %v, city %v, cap_reached %v",
 					r.IsVpn, r.Vpn, r.Location.City, r.CapReached)
 			}
-			assertServedAsSent(t, r.LookupResponse, rec.jsonBody(t, "/"+probe))
+			raw := rec.jsonBody(t, "/"+probe)
+			assertNoPaidMember(t, raw)
+			assertServedAsSent(t, r.LookupResponse, raw)
 		})
 	}
 }
@@ -174,47 +176,57 @@ func TestABogonIsAnsweredWithoutTouchingTheNetwork(t *testing.T) {
 	}
 }
 
-// The staging key is on the free plan: its organization's first lookups each
-// UTC day answer every member, company and abuse contact included, with
-// cap_reached false, and past them the call raises quota_exceeded whose result
-// is the basics with cap_reached true. The org's day is usually spent already,
-// so which one this run gets is not fixed: the two are asserted by their
-// relation, never by a count or a set of fields.
-func TestAFreePlanKeysLookupIsAFullAnswerOrQuotaExceededWithTheBasics(t *testing.T) {
+// The staging key is on the free plan: its organization's lookups answer the
+// basics on its quota, every paid member absent and cap_reached false, and past
+// the quota the call raises quota_exceeded, a 429 sent once and never retried.
+// Whether this run's organization has spent its quota is not fixed, and every
+// run shares it, so the two are asserted by their relation, never by a count or
+// a set of fields.
+func TestAFreePlanKeysLookupIsTheBasicsOrAQuotaExceeded(t *testing.T) {
 	client, rec := keyedClient(t)
 
 	r, err := client.Lookup(t.Context(), probe)
 	assertCarriedKey(t, rec)
+	if err != nil {
+		assertSpentQuota(t, err)
+		assertAskedOnce(t, rec, "/"+probe)
+		return
+	}
 
 	raw := rec.jsonBody(t, "/"+probe)
-	wire, ok := raw["cap_reached"].(bool)
-	if !ok {
-		t.Fatalf("cap_reached is %v on the wire, want a boolean on every answer to a key", raw["cap_reached"])
+	if wire, ok := raw["cap_reached"].(bool); !ok || wire || r.CapReached == nil || *r.CapReached {
+		t.Errorf("cap_reached is %v on the wire and %v on the result, want false on both", raw["cap_reached"], r.CapReached)
 	}
-	answer := r
-	if err != nil {
-		var capped *internetdata.CappedError[internetdata.Result]
-		var refused *internetdata.Error
-		if !errors.As(err, &capped) || !errors.As(err, &refused) {
-			t.Fatalf("Lookup(%s): %v, want an answer or quota_exceeded carrying one", probe, err)
+	assertNoPaidMember(t, raw)
+	assertServedAsSent(t, r.LookupResponse, raw)
+}
+
+// A spent quota: a 429 with no Retry-After, which no retry helps.
+func assertSpentQuota(t *testing.T, err error) {
+	t.Helper()
+	var refused *internetdata.Error
+	if !errors.As(err, &refused) {
+		t.Fatalf("got %v, want quota_exceeded or an answer", err)
+	}
+	if refused.Kind != internetdata.KindQuotaExceeded || refused.StatusCode != http.StatusTooManyRequests ||
+		refused.Retryable() {
+		t.Errorf("raised %s %d retryable %v, want quota_exceeded 429, not retried",
+			refused.Kind, refused.StatusCode, refused.Retryable())
+	}
+}
+
+// The members only a paid plan's answer carries: a free key's answer, the basics,
+// has none of them, flag or detail.
+func assertNoPaidMember(t *testing.T, raw map[string]any) {
+	t.Helper()
+	for _, name := range []string{
+		"is_vpn", "is_hosting", "is_cdn", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy", "is_pubproxy",
+		"vpn", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "company", "abuse",
+	} {
+		if _, served := raw[name]; served {
+			t.Errorf("a free key's answer carries %s, which is a paid plan's", name)
 		}
-		if refused.Kind != internetdata.KindQuotaExceeded || refused.StatusCode != http.StatusOK || refused.Retryable() {
-			t.Errorf("raised %s %d retryable %v, want quota_exceeded 200, not retried",
-				refused.Kind, refused.StatusCode, refused.Retryable())
-		}
-		answer = capped.Result
 	}
-	if (err != nil) != wire || answer.CapReached == nil || *answer.CapReached != wire {
-		t.Fatalf("cap_reached is %v on the wire, %v on the result, and the call's error is %v: want all three to agree",
-			wire, answer.CapReached, err)
-	}
-	if hosting := answer.IsHosting != nil; hosting == wire {
-		t.Errorf("is_hosting served: %v, cap_reached: %v; one must be the other's opposite", hosting, wire)
-	}
-	if _, company := raw["company"]; company == wire {
-		t.Errorf("company served: %v, cap_reached: %v; one must be the other's opposite", company, wire)
-	}
-	assertServedAsSent(t, answer.LookupResponse, raw)
 }
 
 func TestAFreePlanKeysBatchOfTwoIsRefusedAsABadRequestOnce(t *testing.T) {
@@ -247,13 +259,10 @@ func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
 	}
 	assertCarriedKey(t, rec)
 
-	// The answer, or the capped one's quota_exceeded: the org's day decides.
+	// The answer, or a spent quota's quota_exceeded: the org's quota decides.
 	answer := got[probe]
 	if answer.Err != nil {
-		var capped *internetdata.CappedError[internetdata.Result]
-		if !errors.As(answer.Err, &capped) || answer.Result != nil || !internetdata.BoolValue(capped.Result.CapReached) {
-			t.Fatalf("a free-plan key's batch of one failed: %v", answer.Err)
-		}
+		assertSpentQuota(t, answer.Err)
 		return
 	}
 	if answer.Result.CapReached == nil || *answer.Result.CapReached {
@@ -274,12 +283,10 @@ func TestMyEntitlementNamesTheKeysPlanAndItsUsage(t *testing.T) {
 		t.Errorf("plan %q, quota %d, window %s to %s: want a plan, an allowance and a window",
 			acct.Plan.Key, acct.Usage.Quota, acct.Usage.WindowStart, acct.Usage.WindowEnd)
 	}
-	// The free plan counts the UTC day.
-	if acct.Plan.Key == "free" {
-		start, end := acct.Usage.WindowStart.UTC(), acct.Usage.WindowEnd.UTC()
-		if start != start.Truncate(24*time.Hour) || end.Sub(start) != 24*time.Hour {
-			t.Errorf("the free plan's window is %s to %s, want a UTC day", start, end)
-		}
+	// The window is the one the quota counts in, so it holds the present; the
+	// free plan's runs from the organization's creation, a month at a time.
+	if now := time.Now(); acct.Usage.WindowStart.After(now.Add(time.Minute)) || acct.Usage.WindowEnd.Before(now.Add(-time.Minute)) {
+		t.Errorf("the window %s to %s does not hold the present, %s", acct.Usage.WindowStart, acct.Usage.WindowEnd, now)
 	}
 }
 
@@ -301,6 +308,10 @@ func lookupClient(t *testing.T, base, key string) (*internetdata.Client, *record
 	t.Helper()
 	rec := &recorder{key: key, bodies: map[string]json.RawMessage{}}
 	opts := []internetdata.Option{internetdata.WithHTTPClient(&http.Client{Transport: rec})}
+	if key == "" {
+		// Keyless lookups share their runner's address, so none is retried.
+		opts = append(opts, internetdata.WithRetries(0))
+	}
 	if base != "" {
 		opts = append(opts, internetdata.WithBaseURL(base))
 	}
