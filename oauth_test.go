@@ -215,6 +215,38 @@ func TestOauthAnAnswerMissingARequiredMemberFails(t *testing.T) {
 	}
 }
 
+// An entry of a list that is null is no string: json.Unmarshal reads it as an
+// empty one, so through v3.2.0 scopes_supported and redirect_uris carried one.
+func TestOauthAListEntryThatIsNullFails(t *testing.T) {
+	for name, tc := range map[string]struct{ member, entry string }{
+		"metadata":          {"scopes_supported", `["account.read",null]`},
+		"metadata optional": {"grant_types_supported", `[null]`},
+		"register":          {"redirect_uris", `[null]`},
+		"register optional": {"response_types", `["code",null]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var body map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(everyRequiredMember), &body); err != nil {
+				t.Fatal(err)
+			}
+			body[tc.member] = json.RawMessage(tc.entry)
+			raw, _ := json.Marshal(body)
+			stub := &oauthStub{replies: []oauthReply{{Status: 200, Body: raw}}}
+			client := newOauthClient(t, stub, WithRetries(0))
+			var err error
+			if strings.HasPrefix(name, "metadata") {
+				_, err = client.Oauth.Metadata(t.Context())
+			} else {
+				_, err = client.Oauth.Register(t.Context(), []string{"http://127.0.0.1/cb"}, RegisterOptions{})
+			}
+			var apiErr *Error
+			if !errors.As(err, &apiErr) || apiErr.Kind != KindServerError || apiErr.StatusCode != 200 {
+				t.Errorf("error was %v, want a server_error carrying 200", err)
+			}
+		})
+	}
+}
+
 // A 2xx that is not a JSON object, or whose members do not decode, is the
 // server's fault too. Through v2.6.0 it was a network error with no status.
 func TestOauthAnAnswerThatDoesNotDecodeIsAServerError(t *testing.T) {

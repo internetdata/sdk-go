@@ -43,7 +43,7 @@ type OauthAPI struct {
 func (o *OauthAPI) Metadata(ctx context.Context) (*OauthMetadata, error) {
 	return withRetry(ctx, o.retries, func() (*OauthMetadata, error) {
 		res, err := o.api.OauthMetadata(ctx)
-		return decodeOauth[OauthMetadata](res, err, "issuer", "authorization_endpoint", "token_endpoint")
+		return decodeOauth[OauthMetadata](res, err)
 	})
 }
 
@@ -63,8 +63,7 @@ func (o *OauthAPI) DeviceAuthorization(
 	}
 	return withRetry(ctx, o.retries, func() (*DeviceAuthorization, error) {
 		res, err := o.api.OauthDeviceAuthorizationWithBody(ctx, formContentType, formBody(form))
-		return decodeOauth[DeviceAuthorization](res, err,
-			"device_code", "user_code", "verification_uri", "expires_in", "interval")
+		return decodeOauth[DeviceAuthorization](res, err)
 	})
 }
 
@@ -215,8 +214,7 @@ func (o *OauthAPI) Register(
 	}
 	return withRetry(ctx, o.retries, func() (*ClientRegistration, error) {
 		res, err := o.api.OauthRegisterWithBody(ctx, "application/json", bytes.NewReader(body))
-		return decodeOauth[ClientRegistration](res, err,
-			"client_id", "client_id_issued_at", "client_name", "redirect_uris", "token_endpoint_auth_method")
+		return decodeOauth[ClientRegistration](res, err)
 	})
 }
 
@@ -280,7 +278,7 @@ func seconds(n int) time.Duration {
 
 func (o *OauthAPI) exchange(ctx context.Context, form url.Values) (*TokenResponse, error) {
 	res, err := o.api.OauthTokenWithBody(ctx, formContentType, formBody(form))
-	return decodeOauth[TokenResponse](res, err, "access_token", "token_type", "expires_in")
+	return decodeOauth[TokenResponse](res, err)
 }
 
 // DeviceAuthorizationOptions narrows a device sign-in. An empty field is left
@@ -462,7 +460,8 @@ func formBody(form url.Values) io.Reader {
 	return strings.NewReader(form.Encode())
 }
 
-func decodeOauth[T any](res *http.Response, err error, required ...string) (*T, error) {
+// Reads an OAuth answer as decodeAnswer reads any other.
+func decodeOauth[T any](res *http.Response, err error) (*T, error) {
 	if err != nil {
 		return nil, errorFromTransport(err)
 	}
@@ -473,22 +472,11 @@ func decodeOauth[T any](res *http.Response, err error, required ...string) (*T, 
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return nil, oauthFailure(res, body)
 	}
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(body, &members); err != nil {
-		return nil, unreadable(res.StatusCode, "the answer was not a JSON object")
+	answer, ok := decodeComplete[T](body)
+	if !ok {
+		return nil, unreadable(res.StatusCode, "the response was not the answer this call returns")
 	}
-	// json.Unmarshal reads a null as the member's zero value, so through v2.8.4
-	// an access_token of null was a token of "".
-	for _, name := range required {
-		if value, ok := members[name]; !ok || string(value) == "null" {
-			return nil, unreadable(res.StatusCode, "the answer carried no "+name)
-		}
-	}
-	var out T
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, unreadable(res.StatusCode, "the answer did not decode: "+err.Error())
-	}
-	return &out, nil
+	return answer, nil
 }
 
 func readBody(res *http.Response) ([]byte, error) {
