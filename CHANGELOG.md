@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.2.1 - 2026-12-06
+
+### Fixes
+
+- Spec 2026.12.06: is_pubproxy names its 90-day window; the database list and downloads document a 503 ([`21509bc`](https://github.com/internetdata/sdk-go/commit/21509bc56c05e514cb8165ee3372a6e60f94ef72))
+- Refuse an OAuth answer whose list holds a null entry, which read as an empty string ([`aca16bc`](https://github.com/internetdata/sdk-go/commit/aca16bc0aac412b7b0da72f2d17618fdbbd6ef56))
+- Middleware: a Bound with no bound set constrains nothing, so New refuses a condition made of one ([`afbbaff`](https://github.com/internetdata/sdk-go/commit/afbbaffda286974e207d19d990f8642eee47821e))
+
 ## 3.2.0 - 2026-12-05
 
 ### Features
