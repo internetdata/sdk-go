@@ -368,6 +368,16 @@ func assertAnswer(t *testing.T, answer reflect.Value, expect corpusAnswer) {
 			assertAbsent(t, reflect.Indirect(inner), object+"."+name)
 		}
 	}
+	for object, members := range expect.PresentIn {
+		inner := wireField(t, answer, object)
+		if !present(inner) {
+			t.Errorf("%s must be present", object)
+			continue
+		}
+		for name, want := range members {
+			assertMember(t, reflect.Indirect(inner), name, want)
+		}
+	}
 }
 
 func TestTheStandingsAreExactlyWhatTheCorpusPins(t *testing.T) {
@@ -1000,14 +1010,16 @@ type corpusData struct {
 }
 
 // What an answer carries: the members present with their values, the objects
-// present, the objects present and empty, the members absent, and the members
-// absent inside an object.
+// present, the objects present and empty, the members absent, the members
+// absent inside an object, and the members present inside an object with their
+// values.
 type corpusAnswer struct {
-	Present  map[string]json.RawMessage `json:"present"`
-	Objects  []string                   `json:"objects"`
-	Empty    []string                   `json:"empty"`
-	Absent   []string                   `json:"absent"`
-	AbsentIn map[string][]string        `json:"absentIn"`
+	Present   map[string]json.RawMessage            `json:"present"`
+	Objects   []string                              `json:"objects"`
+	Empty     []string                              `json:"empty"`
+	Absent    []string                              `json:"absent"`
+	AbsentIn  map[string][]string                   `json:"absentIn"`
+	PresentIn map[string]map[string]json.RawMessage `json:"presentIn"`
 }
 
 // The error a capped answer raises.
