@@ -163,6 +163,11 @@ func ConstraintCount(condition any) int {
 		return n
 	case anyOf:
 		return len(v)
+	case Bound:
+		if v == (Bound{}) {
+			return 0
+		}
+		return 1
 	default:
 		return 1
 	}

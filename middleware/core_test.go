@@ -51,6 +51,19 @@ func TestNewRefusesANegativeRetryCount(t *testing.T) {
 	}
 }
 
+// A Bound with no bound set is no constraint, as a false and an empty AnyOf are
+// none: held, it matched every answer carrying the member and blocked them all.
+func TestNewRefusesAConditionWhoseOnlyTermIsAnEmptyBound(t *testing.T) {
+	empty := middleware.Conditions{{"asn": middleware.BlockCondition{"asn": middleware.Bound{}}}}
+	if _, err := middleware.New(middleware.Options[string]{BlockCondition: empty}, selectorOf(publicIP)); err == nil {
+		t.Error("New took a condition whose only term is an empty Bound")
+	}
+	set := middleware.Conditions{{"asn": middleware.BlockCondition{"asn": middleware.Gt(0)}}}
+	if _, err := middleware.New(middleware.Options[string]{BlockCondition: set}, selectorOf(publicIP)); err != nil {
+		t.Errorf("New refused a condition holding a bound: %v", err)
+	}
+}
+
 func TestNewSendsToTheBaseURL(t *testing.T) {
 	var requests atomic.Int32
 	origin := serving(t, freeAnswer(t), &requests)
