@@ -1452,7 +1452,7 @@ type LookupResponse struct {
 	// IsMobproxy In Mobile Proxy IP's 90-day window. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
-	// IsPubproxy In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a paid plan.
+	// IsPubproxy In Public Proxy IP's 90-day window: a public proxy listens here, or its traffic left from here. On a paid plan.
 	IsPubproxy *bool `json:"is_pubproxy,omitempty"`
 
 	// IsRelay In Relay IP: an anonymizing relay such as iCloud Private Relay.
@@ -1908,6 +1908,9 @@ type V2Forbidden = Error
 
 // V2IpNotAllowed defines model for V2IpNotAllowed.
 type V2IpNotAllowed = Error
+
+// V2KeyCheckUnavailable defines model for V2KeyCheckUnavailable.
+type V2KeyCheckUnavailable = Error
 
 // V2NotAvailable defines model for V2NotAvailable.
 type V2NotAvailable = Error
@@ -5707,6 +5710,8 @@ type ListDownloadsResponse struct {
 	JSON401 *V2Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *V2IpNotAllowed
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *V2KeyCheckUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -5724,6 +5729,11 @@ func (r ListDownloadsResponse) GetJSON401() *V2Unauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r ListDownloadsResponse) GetJSON403() *V2IpNotAllowed {
 	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDownloadsResponse) GetJSON503() *V2KeyCheckUnavailable {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -5766,6 +5776,8 @@ type ListDatabasesResponse struct {
 	JSON401 *V2Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *V2IpNotAllowed
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *V2KeyCheckUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -5783,6 +5795,11 @@ func (r ListDatabasesResponse) GetJSON401() *V2Unauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r ListDatabasesResponse) GetJSON403() *V2IpNotAllowed {
 	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDatabasesResponse) GetJSON503() *V2KeyCheckUnavailable {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -7799,6 +7816,13 @@ func ParseListDownloadsResponse(rsp *http.Response) (*ListDownloadsResponse, err
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest V2KeyCheckUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -7840,6 +7864,13 @@ func ParseListDatabasesResponse(rsp *http.Response) (*ListDatabasesResponse, err
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest V2KeyCheckUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
