@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.3.0 - 2026-12-07
+
+### Fixes
+
+- Middleware: log a spent quota (429 quota_exceeded) once a minute ([`bd44d91`](https://github.com/internetdata/sdk-go/commit/bd44d91e0f179e1d3ada5c9ed2ff045e0f33145f))
+
 ## 3.2.1 - 2026-12-06
 
 ### Fixes
