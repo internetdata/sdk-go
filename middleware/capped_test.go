@@ -7,7 +7,10 @@ package middleware_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -143,5 +146,105 @@ func TestAFailedLookupThatIsNotCappedLogsNothingAtErrorLevel(t *testing.T) {
 	}
 	if got := log.errors(); len(got) != 0 {
 		t.Errorf("logged %q", got)
+	}
+}
+
+// A spent quota is the capped lookup with no answer to carry: a 429 quota_exceeded
+// with no Retry-After. It fails open or closed the same and is logged the same, once
+// however many requests it refuses, so a site whose key ran out learns of it here.
+func TestASpentQuotaIsAFailedLookupLoggedOncePerMinute(t *testing.T) {
+	c := corpus(t).Middleware.QuotaSpent
+	if c.Status != http.StatusTooManyRequests || len(c.Headers) != 0 || c.Expect.Log.Level != "error" ||
+		c.Expect.Log.Names != "quota_exceeded" || c.Expect.Log.AtMostPerSeconds != 60 {
+		t.Fatalf("the corpus's quotaSpent case is not the one this suite pins: %+v", c)
+	}
+	for _, failClosed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("failClosed %v", failClosed), func(t *testing.T) {
+			var requests atomic.Int32
+			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(c.Status)
+				_, _ = w.Write(c.Body)
+			}))
+			t.Cleanup(origin.Close)
+			var log lines
+			core, err := middleware.New(middleware.Options[string]{
+				BaseURL:        origin.URL,
+				BlockCondition: toConditions(t, c.Condition),
+				FailClosed:     failClosed,
+				Logger:         slog.New(slog.NewTextHandler(&log, nil)),
+			}, selectorOf(publicIP))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			for range 5 {
+				lookup, err := core.Evaluate(t.Context(), "request")
+				if err != nil {
+					t.Fatalf("Evaluate: %v", err)
+				}
+				var apiErr *internetdata.Error
+				if !errors.As(lookup.Err, &apiErr) || apiErr.Kind != internetdata.KindQuotaExceeded {
+					t.Fatalf("Err = %v, want quota_exceeded", lookup.Err)
+				}
+				if attached := lookup.Result != nil; attached != c.Expect.FailOpen.Attached {
+					t.Errorf("a result attached = %v, want %v (%s)", attached, c.Expect.FailOpen.Attached, c.Why)
+				}
+				want := c.Expect.FailOpen.Passes
+				if failClosed {
+					want = c.Expect.FailClosed.Passes
+				}
+				if passes := !lookup.Blocked; passes != want {
+					t.Errorf("passes = %v with failClosed %v, want %v", passes, failClosed, want)
+				}
+			}
+			got := log.errors()
+			if len(got) != 1 || !strings.Contains(got[0], c.Expect.Log.Names) {
+				t.Errorf("logged %q, want one error-level line naming %s", got, c.Expect.Log.Names)
+			}
+			if requests.Load() != 5 {
+				t.Errorf("the origin got %d requests, want 5: a refusal is never cached", requests.Load())
+			}
+		})
+	}
+}
+
+// Only a quota_exceeded writes the line: a server error, a rate limit that asks for
+// a wait, a refused key and a bad request fail open the same and say nothing.
+func TestAFailedLookupThatIsNotAQuotaLogsNothingAtErrorLevel(t *testing.T) {
+	for name, serve := range map[string]func(w http.ResponseWriter){
+		"a server error": func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
+		"a rate limit": func(w http.ResponseWriter) {
+			w.Header().Set("Retry-After", "30")
+			w.WriteHeader(http.StatusTooManyRequests)
+		},
+		"a refused key": func(w http.ResponseWriter) { w.WriteHeader(http.StatusUnauthorized) },
+		"a bad request": func(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				serve(w)
+				_, _ = w.Write([]byte(`{"error":"no"}`))
+			}))
+			t.Cleanup(origin.Close)
+			var log lines
+			core, err := middleware.New(middleware.Options[string]{
+				BaseURL: origin.URL,
+				Logger:  slog.New(slog.NewTextHandler(&log, nil)),
+			}, selectorOf(publicIP))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			for range 3 {
+				lookup, err := core.Evaluate(t.Context(), "request")
+				if err != nil || lookup.Err == nil || lookup.Blocked {
+					t.Fatalf("Evaluate = %+v, %v, want a failed lookup that passes", lookup, err)
+				}
+			}
+			if got := log.errors(); len(got) != 0 {
+				t.Errorf("logged %q, want nothing: it is not a quota_exceeded", got)
+			}
+		})
 	}
 }

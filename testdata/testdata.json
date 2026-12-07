@@ -15162,6 +15162,31 @@
           "atMostPerSeconds": 60
         }
       }
+    },
+    "quotaSpent": {
+      "why": "A key past its organization's quota is refused with a 429 quota_exceeded, without Retry-After and with no answer to carry (every lookup since 2026-12-04, when no API sends cap_reached: true). The middleware treats it as the capped lookup above: the base SDK raised quota_exceeded, so nothing is attached and no condition is evaluated; it fails open unless failClosed refuses; and it is logged at error level, the message naming quota_exceeded, at most once a minute per middleware instance however many requests it refuses. A site whose lookups stopped answering learns of it from this line. A failed lookup that is not quota_exceeded (a 500, a timeout) never writes it.",
+      "status": 429,
+      "headers": {},
+      "body": {
+        "error": "this organization's quota is used until it resets; the Data plan answers on, with every field: https://app.internetdata.io/billing/plan"
+      },
+      "condition": {
+        "is_vpn": true
+      },
+      "expect": {
+        "failOpen": {
+          "passes": true,
+          "attached": false
+        },
+        "failClosed": {
+          "passes": false
+        },
+        "log": {
+          "level": "error",
+          "names": "quota_exceeded",
+          "atMostPerSeconds": 60
+        }
+      }
     }
   },
   "visibility": {

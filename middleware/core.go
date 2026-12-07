@@ -20,8 +20,9 @@ const (
 	DefaultRetries = 0
 )
 
-// cappedLogEvery is how often a middleware says its lookups are capped: once a
-// minute, however many requests fail open meanwhile.
+// cappedLogEvery is how often a middleware says its lookups are capped, a capped
+// answer and a spent quota's 429 alike: once a minute, however many requests fail
+// open meanwhile.
 const cappedLogEvery = time.Minute
 
 // RequestView is enough of an incoming request for a selector to work with,
@@ -97,7 +98,8 @@ type Options[Req any] struct {
 	OnMissingField MissingFieldAction
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
-	// Logger receives the warnings. Defaults to slog.Default().
+	// Logger receives the warnings, and the error a quota_exceeded failure logs
+	// (a spent quota, or a capped answer). Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header with its lookup
 	// when it names a crawler, and never refuses a request whose answer's
@@ -279,10 +281,11 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 }
 
 // logCapped is the one loud signal a site that fails open gets that its lookups
-// are capped, so it says so at error level, once a window.
+// are capped, so it says so at error level, once a window. A spent quota's 429 and
+// a capped answer share the window; any other failure logs nothing here.
 func (c *Core[Req]) logCapped(err error) {
-	var capped *internetdata.CappedError[internetdata.Result]
-	if errors.As(err, &capped) && c.cappedLog.open() {
+	var apiErr *internetdata.Error
+	if errors.As(err, &apiErr) && apiErr.Kind == internetdata.KindQuotaExceeded && c.cappedLog.open() {
 		c.logger.Error("lookup failed: " + err.Error())
 	}
 }

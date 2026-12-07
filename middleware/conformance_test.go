@@ -15,6 +15,30 @@ import (
 	"github.com/internetdata/sdk-go/v3/middleware"
 )
 
+// A failed lookup the middleware logs as quota_exceeded, which the corpus states
+// for the capped answer and for the spent quota's 429 that replaced it.
+type quotaCase struct {
+	Why       string            `json:"why"`
+	Status    int               `json:"status"`
+	Headers   map[string]string `json:"headers"`
+	Body      json.RawMessage   `json:"body"`
+	Condition json.RawMessage   `json:"condition"`
+	Expect    struct {
+		FailOpen struct {
+			Passes   bool `json:"passes"`
+			Attached bool `json:"attached"`
+		} `json:"failOpen"`
+		FailClosed struct {
+			Passes bool `json:"passes"`
+		} `json:"failClosed"`
+		Log struct {
+			Level            string `json:"level"`
+			Names            string `json:"names"`
+			AtMostPerSeconds int    `json:"atMostPerSeconds"`
+		} `json:"log"`
+	} `json:"expect"`
+}
+
 type corpusData struct {
 	CrawlerAgents struct {
 		Terms    []string `json:"terms"`
@@ -38,6 +62,7 @@ type corpusData struct {
 			Why       string          `json:"why"`
 			Condition json.RawMessage `json:"condition"`
 		} `json:"invalidConditions"`
+		QuotaSpent quotaCase `json:"quotaSpent"`
 	} `json:"middleware"`
 }
 
