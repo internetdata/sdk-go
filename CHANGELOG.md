@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.3.1 - 2026-12-08
+
+### Fixes
+
+- Middleware: allowBots sends the User-Agent of 36 more named crawlers ([`0027aa5`](https://github.com/internetdata/sdk-go/commit/0027aa588c00d5e6fe61038b54eb671490d3b743))
+
 ## 3.3.0 - 2026-12-07
 
 ### Fixes
