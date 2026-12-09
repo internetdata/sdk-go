@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -701,33 +702,59 @@ func TestAnASOrADomainIsNeverCached(t *testing.T) {
 	}
 }
 
-// The lookups and the database answer on the API's host, and OAuth at the apex,
-// whose issuer it is: api. dropped, api-<env>. turned into <env>., anything
-// else as given.
+// A client built with no base URL looks up and lists at the API host, and
+// signs in at the apex.
+func TestAClientWithoutABaseURLSignsInAtTheApex(t *testing.T) {
+	routes := okRoutes("8.8.8.8")
+	routes[pathList] = stubRoute{body: catalog("bogon_ip")}
+	routes[".well-known/oauth-authorization-server"] = stubRoute{body: json.RawMessage(everyRequiredMember)}
+	stub := newStub(routes)
+	client, err := New(WithHTTPClient(stub.client()), WithRetries(0))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if _, err := client.Lookup(t.Context(), "8.8.8.8"); err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	if _, err := client.Database.List(t.Context()); err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if _, err := client.Oauth.Metadata(t.Context()); err != nil {
+		t.Fatalf("Oauth.Metadata: %v", err)
+	}
+
+	var sent []string
+	for _, call := range stub.seen() {
+		sent = append(sent, call.url)
+	}
+	want := []string{
+		"https://api.internetdata.io/8.8.8.8",
+		"https://api.internetdata.io" + pathList,
+		"https://internetdata.io/.well-known/oauth-authorization-server",
+	}
+	if strings.Join(sent, " ") != strings.Join(want, " ") {
+		t.Errorf("sent %v, want %v", sent, want)
+	}
+}
+
+// The lookups and the database answer on the base URL's host as given, and OAuth
+// at its apex, whose issuer it is: the corpus's oauth.apex vectors.
 func TestOauthSignsInAtTheApexAndEverythingElseAtTheBaseURL(t *testing.T) {
-	cases := []struct{ base, api, oauth string }{
-		{"", "https://api.internetdata.io", "https://internetdata.io"},
-		{"https://api.internetdata.io/", "https://api.internetdata.io", "https://internetdata.io"},
-		{"https://api-dev.example.test", "https://api-dev.example.test", "https://dev.example.test"},
-		{"https://internetdata.io", "https://internetdata.io", "https://internetdata.io"},
-		{"https://dev.example.test", "https://dev.example.test", "https://dev.example.test"},
-		{"https://API.example.test:8443", "https://API.example.test:8443", "https://example.test:8443"},
-		{"http://127.0.0.1:8080", "http://127.0.0.1:8080", "http://127.0.0.1:8080"},
-		{"http://api-local:8080", "http://api-local:8080", "http://api-local:8080"},
-		{"https://apis.example.test", "https://apis.example.test", "https://apis.example.test"},
-		{"https://api-.example.test", "https://api-.example.test", "https://api-.example.test"},
+	cases := oauthCorpusData(t).Apex.Cases
+	if len(cases) < 12 {
+		t.Fatalf("the corpus carries %d apex vectors, want at least 12", len(cases))
 	}
 	for _, c := range cases {
-		t.Run(c.base, func(t *testing.T) {
-			routes := okRoutes("8.8.8.8")
-			routes[pathList] = stubRoute{body: catalog("bogon_ip")}
-			routes[".well-known/oauth-authorization-server"] = stubRoute{body: json.RawMessage(everyRequiredMember)}
-			stub := newStub(routes)
-			opts := []Option{WithHTTPClient(stub.client()), WithRetries(0)}
-			if c.base != "" {
-				opts = append(opts, WithBaseURL(c.base))
+		t.Run(c.BaseURL, func(t *testing.T) {
+			api := strings.TrimRight(c.BaseURL, "/")
+			routes := map[string]stubRoute{
+				routeUnder(t, api, "8.8.8.8"):                                   {body: answerAbout("8.8.8.8", nil)},
+				routeUnder(t, api, pathList):                                    {body: catalog("bogon_ip")},
+				routeUnder(t, c.Apex, ".well-known/oauth-authorization-server"): {body: json.RawMessage(everyRequiredMember)},
 			}
-			client, err := New(opts...)
+			stub := newStub(routes)
+			client, err := New(WithHTTPClient(stub.client()), WithRetries(0), WithBaseURL(c.BaseURL))
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
@@ -748,18 +775,36 @@ func TestOauthSignsInAtTheApexAndEverythingElseAtTheBaseURL(t *testing.T) {
 			}
 
 			want := []string{
-				c.api + "/8.8.8.8",
-				c.api + pathList,
-				c.oauth + "/.well-known/oauth-authorization-server",
+				api + "/8.8.8.8",
+				api + pathList,
+				c.Apex + "/.well-known/oauth-authorization-server",
 			}
-			for i, call := range stub.seen() {
-				if i >= len(want) || call.url != want[i] {
-					t.Errorf("request %d went to %s, want %v", i, call.url, want)
+			seen := stub.seen()
+			if len(seen) != len(want) {
+				t.Fatalf("issued %d request(s), want %v", len(seen), want)
+			}
+			for i, call := range seen {
+				if call.url != want[i] {
+					t.Errorf("request %d went to %s, want %s", i, call.url, want[i])
 				}
 			}
-			if !strings.HasPrefix(link, c.oauth+"/oauth/authorize?") {
-				t.Errorf("AuthorizationURL = %s, want it at %s", link, c.oauth)
+			if !strings.HasPrefix(link, c.Apex+"/oauth/authorize?") {
+				t.Errorf("AuthorizationURL = %s, want it at %s", link, c.Apex)
 			}
 		})
 	}
+}
+
+// The stub keys a route by the request path after the leading slash, so a base
+// URL that carries a path (a proxy in front of the API) keys its routes under it.
+func routeUnder(t *testing.T, base, path string) string {
+	t.Helper()
+	parsed, err := url.Parse(base)
+	if err != nil {
+		t.Fatalf("the corpus's URL %q: %v", base, err)
+	}
+	if prefix := strings.Trim(parsed.Path, "/"); prefix != "" {
+		return prefix + "/" + strings.TrimPrefix(path, "/")
+	}
+	return path
 }

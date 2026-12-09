@@ -707,6 +707,12 @@ func oauthCorpusData(t *testing.T) oauthCorpus {
 }
 
 type oauthCorpus struct {
+	Apex struct {
+		Cases []struct {
+			BaseURL string `json:"baseUrl"`
+			Apex    string `json:"apex"`
+		} `json:"cases"`
+	} `json:"apex"`
 	Endpoints    map[string]oauthEndpoint `json:"endpoints"`
 	NoCredential struct {
 		APIKey           string   `json:"apiKey"`
