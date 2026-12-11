@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.4.0 - 2026-12-11
+
+### Features
+
+- Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`862c7a0`](https://github.com/internetdata/sdk-go/commit/862c7a070b86192d68ad1f1b7248cd3165ca40a3))
+- Five more crawler terms, and five more OAuth host test vectors ([`98b1966`](https://github.com/internetdata/sdk-go/commit/98b1966559e68165cecff62f184e5e90ff41b46f))
+- Middleware: allowBots sends the User-Agent of 9 more named crawlers ([`4543246`](https://github.com/internetdata/sdk-go/commit/4543246e85253d3ec5ff3b685562bd6d9f111f5a))
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`6476753`](https://github.com/internetdata/sdk-go/commit/647675318cf01803b8afb8bd7973fe79e66e05ae))
+
 ## 3.3.1 - 2026-12-08
 
 ### Fixes
