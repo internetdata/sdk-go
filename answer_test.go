@@ -186,6 +186,28 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 		encoded, _ := json.Marshal(answer)
 		return string(encoded)
 	}
+	ipRanges := func(members map[string]any) string {
+		held := map[string]any{"domain": "example.com", "redirects_to": "", "total": 1, "ipv4": 256,
+			"ranges": []any{map[string]any{"range": "192.0.2.0/24", "name": "EXAMPLE-NET", "country": "US"}}}
+		maps.Copy(held, members)
+		return domain(map[string]any{"ip_ranges": held})
+	}
+	oneRange := func(members map[string]any) []any {
+		held := map[string]any{"range": "192.0.2.0/24", "name": "EXAMPLE-NET", "country": "US"}
+		maps.Copy(held, members)
+		return []any{held}
+	}
+	oneDomain := func(members map[string]any) []any {
+		held := map[string]any{"domain": "example.com", "total": 1, "ipv4": 256}
+		for name, value := range members {
+			if value == nil {
+				delete(held, name)
+				continue
+			}
+			held[name] = value
+		}
+		return []any{held}
+	}
 	cases := []struct {
 		call, name, body string
 	}{
@@ -241,6 +263,28 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 		{"LookupDomain", "redirects short of domains", domain(map[string]any{"redirects": map[string]any{"total": 2}})},
 		{"LookupDomain", "backlinks holding a number", domain(map[string]any{"backlinks": map[string]any{
 			"total": 1, "domains": []any{7}}})},
+		{"LookupDomain", "an ip_ranges range null", ipRanges(map[string]any{"ranges": []any{nil}})},
+		{"LookupDomain", "an ip_ranges range short of its name", ipRanges(map[string]any{"ranges": []any{
+			map[string]any{"range": "192.0.2.0/24", "country": "US"}}})},
+		{"LookupDomain", "an ip_ranges range's country a number", ipRanges(map[string]any{
+			"ranges": oneRange(map[string]any{"country": 5})})},
+		{"LookupDomain", "an ip_ranges range's domain a number", ipRanges(map[string]any{
+			"ranges": oneRange(map[string]any{"domain": 5})})},
+		{"LookupDomain", "ip_ranges domains a string", ipRanges(map[string]any{"domains": "example.com"})},
+		{"LookupDomain", "ip_ranges domains an object", ipRanges(map[string]any{"domains": map[string]any{}})},
+		{"LookupDomain", "an ip_ranges domains entry null", ipRanges(map[string]any{"domains": []any{nil}})},
+		{"LookupDomain", "an ip_ranges domains entry short of its domain", ipRanges(map[string]any{
+			"domains": oneDomain(map[string]any{"domain": nil})})},
+		{"LookupDomain", "an ip_ranges domains entry short of its total", ipRanges(map[string]any{
+			"domains": oneDomain(map[string]any{"total": nil})})},
+		{"LookupDomain", "an ip_ranges domains entry short of its ipv4", ipRanges(map[string]any{
+			"domains": oneDomain(map[string]any{"ipv4": nil})})},
+		{"LookupDomain", "an ip_ranges domains entry's domain a number", ipRanges(map[string]any{
+			"domains": oneDomain(map[string]any{"domain": 5})})},
+		{"LookupDomain", "an ip_ranges domains entry's total a string", ipRanges(map[string]any{
+			"domains": oneDomain(map[string]any{"total": "x"})})},
+		{"LookupDomain", "an ip_ranges domains entry's ipv4 a fraction", ipRanges(map[string]any{
+			"domains": oneDomain(map[string]any{"ipv4": 1.5})})},
 		{"MyEntitlement", "usage missing", `{"org_id":"85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61",` +
 			`"apikey":{"id":"0ab424cc-7619-4dad-b027-afacdc2cedb0","expires":null,"allowed_cidrs":[]},` +
 			`"plan":{"key":"max","name":"Max","tier":"max"}}`},
@@ -451,6 +495,60 @@ func TestAPaidDomainAnswersHostingPageAndLinksAreRead(t *testing.T) {
 		answer.ReverseMx != nil || answer.Company != nil || answer.Web != nil || answer.Redirects != nil ||
 		answer.Backlinks != nil {
 		t.Errorf("free answer = %+v, want the paid members nil", answer)
+	}
+}
+
+// A paid domain answer's ip_ranges lists each domain its ranges are listed
+// under, with that domain's counts, and a range names its own domain, each
+// read as served; an answer that serves neither reads both nil, never an empty
+// list or "" standing for one the answer does not carry.
+func TestAPaidDomainAnswersIPRangesReadTheirDomains(t *testing.T) {
+	grouped := corpusBody("domain-paid-answer")
+	grouped["ip_ranges"] = map[string]any{
+		"domain": "zoom.us", "redirects_to": "", "total": 3, "ipv4": 768,
+		"domains": []any{
+			map[string]any{"domain": "zoom.us", "total": 2, "ipv4": 512},
+			map[string]any{"domain": "zoom.com", "total": 1, "ipv4": 256},
+		},
+		"ranges": []any{
+			map[string]any{"range": "192.0.2.0/24", "name": "EXAMPLE-NET", "country": "US", "domain": "zoom.us"},
+			map[string]any{"range": "198.51.100.0/24", "name": "EXAMPLE-TWO", "country": "US", "domain": "zoom.com"},
+			map[string]any{"range": "203.0.113.0/24", "name": "EXAMPLE-THREE", "country": "US"},
+		},
+	}
+	body, _ := json.Marshal(grouped)
+	transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(body)}
+	answer, err := fixedClient(t, transport).LookupDomain(t.Context(), "zoom.us")
+	if err != nil {
+		t.Fatalf("LookupDomain: %v", err)
+	}
+	r := answer.IPRanges
+	if r == nil || r.Domain != "zoom.us" || r.Total != 3 || r.Ipv4 != 768 || len(r.Ranges) != 3 {
+		t.Fatalf("IPRanges = %+v", r)
+	}
+	if r.Domains == nil || !slices.Equal(*r.Domains, []DomainIPRangesDomain{
+		{Domain: "zoom.us", Total: 2, Ipv4: 512}, {Domain: "zoom.com", Total: 1, Ipv4: 256},
+	}) {
+		t.Errorf("Domains = %+v, want zoom.us and zoom.com with their counts", r.Domains)
+	}
+	if got := r.Ranges[0].Domain; got == nil || *got != "zoom.us" {
+		t.Errorf("Ranges[0].Domain = %v, want zoom.us", got)
+	}
+	if got := r.Ranges[1].Domain; got == nil || *got != "zoom.com" {
+		t.Errorf("Ranges[1].Domain = %v, want zoom.com", got)
+	}
+	if got := r.Ranges[2].Domain; got != nil {
+		t.Errorf("Ranges[2].Domain = %q, want nil: the answer names none", *got)
+	}
+
+	plain, _ := json.Marshal(corpusBody("domain-paid-answer"))
+	transport = &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(plain)}
+	answer, err = fixedClient(t, transport).LookupDomain(t.Context(), "example.com")
+	if err != nil {
+		t.Fatalf("LookupDomain: %v", err)
+	}
+	if r := answer.IPRanges; r == nil || len(r.Ranges) != 1 || r.Domains != nil || r.Ranges[0].Domain != nil {
+		t.Errorf("IPRanges = %+v, want one range and no domains served", r)
 	}
 }
 

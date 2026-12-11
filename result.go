@@ -58,9 +58,18 @@ type (
 	DNSMxRecord      = api.DNSMxRecord
 	DNSNsRecord      = api.DNSNsRecord
 	DNSCnameRecord   = api.DNSCnameRecord
-	DomainIPRanges   = api.DomainIPRanges
-	DomainIPRange    = api.DomainIPRange
-	DomainHost       = api.DomainHost
+	// DomainIPRanges is the organization's IP ranges. Domain is its main
+	// domain where it has several; Domains, where it is served, lists each of
+	// the domains the ranges are listed under with its own counts, and Total
+	// counts the ranges across every one of them.
+	DomainIPRanges = api.DomainIPRanges
+	// DomainIPRange is one of the organization's ranges. Domain, where it is
+	// served, is the organization's domain the range is listed under.
+	DomainIPRange = api.DomainIPRange
+	// DomainIPRangesDomain is one of the organization's domains, with how many
+	// ranges and IPv4 addresses are listed under it.
+	DomainIPRangesDomain = api.DomainIPRangesDomain
+	DomainHost           = api.DomainHost
 	// DomainReverseIP is the other registered domains on a domain's first
 	// IPv4 address: how many and the 10 most popular.
 	DomainReverseIP = api.DomainReverseIP

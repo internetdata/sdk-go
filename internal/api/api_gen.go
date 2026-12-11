@@ -981,6 +981,9 @@ type DomainIPRange struct {
 	// Country ISO 3166 country code.
 	Country string `json:"country"`
 
+	// Domain The organization's domain the range is listed under.
+	Domain *string `json:"domain,omitempty"`
+
 	// Name Its registry name.
 	Name string `json:"name"`
 
@@ -990,8 +993,11 @@ type DomainIPRange struct {
 
 // DomainIPRanges The organization's IP ranges, from Domain IP Ranges. On a paid plan.
 type DomainIPRanges struct {
-	// Domain The organization's domain.
+	// Domain The organization's domain, its main one where it has several.
 	Domain string `json:"domain"`
+
+	// Domains Each of the organization's domains its ranges are listed under, with its own counts.
+	Domains *[]DomainIPRangesDomain `json:"domains,omitempty"`
 
 	// Ipv4 IPv4 addresses across them.
 	Ipv4 int `json:"ipv4"`
@@ -1002,7 +1008,19 @@ type DomainIPRanges struct {
 	// RedirectsTo Where its home page redirects, when that is how it was reached.
 	RedirectsTo string `json:"redirects_to"`
 
-	// Total How many ranges it holds.
+	// Total How many ranges it holds, across every domain in `domains`.
+	Total int `json:"total"`
+}
+
+// DomainIPRangesDomain One of the organization's domains, with the ranges listed under it.
+type DomainIPRangesDomain struct {
+	// Domain The domain.
+	Domain string `json:"domain"`
+
+	// Ipv4 IPv4 addresses across them.
+	Ipv4 int `json:"ipv4"`
+
+	// Total How many ranges are listed under it.
 	Total int `json:"total"`
 }
 
