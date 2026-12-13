@@ -541,14 +541,26 @@ func TestAPaidDomainAnswersIPRangesReadTheirDomains(t *testing.T) {
 		t.Errorf("Ranges[2].Domain = %q, want nil: the answer names none", *got)
 	}
 
-	plain, _ := json.Marshal(corpusBody("domain-paid-answer"))
+	// The corpus's answer serves both members, so the plain one is a copy with them deleted.
+	ungrouped := corpusBody("domain-paid-answer")
+	served := maps.Clone(ungrouped["ip_ranges"].(map[string]any))
+	delete(served, "domains")
+	ranges := slices.Clone(served["ranges"].([]any))
+	for i, one := range ranges {
+		bare := maps.Clone(one.(map[string]any))
+		delete(bare, "domain")
+		ranges[i] = bare
+	}
+	served["ranges"] = ranges
+	ungrouped["ip_ranges"] = served
+	plain, _ := json.Marshal(ungrouped)
 	transport = &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(plain)}
 	answer, err = fixedClient(t, transport).LookupDomain(t.Context(), "example.com")
 	if err != nil {
 		t.Fatalf("LookupDomain: %v", err)
 	}
-	if r := answer.IPRanges; r == nil || len(r.Ranges) != 1 || r.Domains != nil || r.Ranges[0].Domain != nil {
-		t.Errorf("IPRanges = %+v, want one range and no domains served", r)
+	if r := answer.IPRanges; r == nil || len(r.Ranges) != 2 || r.Domains != nil || r.Ranges[0].Domain != nil || r.Ranges[1].Domain != nil {
+		t.Errorf("IPRanges = %+v, want both ranges and no domains served", r)
 	}
 }
 
