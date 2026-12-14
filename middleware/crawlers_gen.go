@@ -4,6 +4,7 @@
 package middleware
 
 var crawlerTerms = []string{
+	"(nava/",
 	"+http",
 	"accessstatus",
 	"adretriever",
@@ -98,6 +99,8 @@ var crawlerTerms = []string{
 	"sansec security monitor",
 	"screaming frog",
 	"securityheaders",
+	"semonto/",
+	"sendcloud/",
 	"shopify-captain-hook",
 	"simpay-ipn",
 	"sistrix optimizer",
@@ -105,7 +108,9 @@ var crawlerTerms = []string{
 	"skypeuripreview",
 	"slack-imgproxy",
 	"slurp",
+	"snipcart/",
 	"sogou",
+	"solarwinds/",
 	"spider",
 	"stape",
 	"statuscake",
