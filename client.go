@@ -5,11 +5,11 @@
 // Start with New, WithAPIKey and Client.Lookup. Create a free key in the
 // console at https://app.internetdata.io: it answers the basics on its
 // organization's quota, and past the quota each lookup returns a quota_exceeded
-// Error until the quota resets. The Data plan answers every field. An answer
-// whose cap_reached is true (none does today) is returned as a CappedError
-// holding it, so a program never runs on without the fields it was built on. A
-// batch needs a paid plan, and Client.Database a key carrying the db.download
-// scope.
+// Error until the quota resets. A paid plan answers more fields, at the volume
+// you need (https://internetdata.io/pricing). An answer whose cap_reached is
+// true (none does today) is returned as a CappedError holding it, so a program
+// never runs on without the fields it was built on. A batch needs a paid plan,
+// and Client.Database a key carrying the db.download scope.
 package internetdata
 
 import (
@@ -324,7 +324,7 @@ func (c *Client) LookupDomain(
 // a per-entry failure with the status the single lookup would have answered
 // (a 429 there is a KindQuotaExceeded error, never retried), and a chunk that
 // fails as a whole marks every address in it. POST /batch needs a paid plan: a
-// free-plan key's request of two or more is a KindBadRequest (HTTP 402). A
+// free key's request of two or more is a KindBadRequest (HTTP 402). A
 // request of one address is answered as its lookup would be. The returned error is reserved for the batch as a
 // whole failing: the context canceled, or a Concurrency below 1 or negative
 // Retries, refused before any request.

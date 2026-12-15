@@ -21,7 +21,7 @@ import internetdata "github.com/internetdata/sdk-go/v3"
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([below](#when-your-quota-is-spent)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([below](#when-your-quota-is-spent)). A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```go
 client, err := internetdata.New(internetdata.WithAPIKey(os.Getenv("INTERNETDATA_API_KEY")))
@@ -38,19 +38,19 @@ fmt.Println(result.Asn.Name)           // M247 Europe SRL
 fmt.Println(result.IsTor)              // false
 ```
 
-### The Data plan's fields
+### A paid plan's fields
 
-The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn` and the five proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, the company and its abuse contact, and the whois record:
+A paid plan answers more: `is_vpn`, `is_hosting`, `is_cdn` and the five proxy flags as well, the provider and confidence behind each flag, whose bot uses the address, the location down to the city, the company and its abuse contact, and the whois record, each on a plan that includes it:
 
 ```go
 result, err := client.Lookup(ctx, "146.70.116.130")
-fmt.Println(internetdata.BoolValue(result.IsVpn))   // true, on the Data plan
+fmt.Println(internetdata.BoolValue(result.IsVpn))   // true, on a paid plan
 
 if vpn := result.Vpn; vpn != nil {
-    fmt.Println(vpn.ProviderName)       // Mullvad, on the Data plan
+    fmt.Println(vpn.ProviderName)       // Mullvad, on a paid plan
 }
 if bot := result.Bot; bot != nil && internetdata.BoolValue(result.IsBot) {
-    fmt.Println(*bot.Agents)            // [Googlebot] for a crawler's address, on the Data plan
+    fmt.Println(*bot.Agents)            // [Googlebot] for a crawler's address, on a paid plan
 }
 ```
 
@@ -83,7 +83,7 @@ domain, err := client.LookupDomain(ctx, "example.com")
 fmt.Println(domain.IsRegistered)       // true
 ```
 
-A free key answers an AS's registry row, and whether a domain is registered and which record types it has. The Data plan adds the AS's whois record, its prefixes, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts, and the domain's records, the network announcing each of its addresses, the other domains on its first IPv4 address, its IP ranges, `is_disposable`, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `Lookup` takes an address alone: it refuses anything else as a `bad_request` before sending it.
+A free key answers an AS's registry row, and whether a domain is registered and which record types it has. A paid plan adds more, each on a plan that includes it: the AS's whois record, its prefixes, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts, and the domain's records, the network announcing each of its addresses, the other domains on its first IPv4 address, its IP ranges, `is_disposable`, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `Lookup` takes an address alone: it refuses anything else as a `bad_request` before sending it.
 
 ### Your own address
 
@@ -98,13 +98,13 @@ Same answer `Lookup` would give for that address, and the same count against you
 
 ```go
 acct, err := client.MyEntitlement(ctx)
-fmt.Println(acct.Plan.Key)         // data_4
-fmt.Println(acct.Plan.Name)        // Data, the name to show
+fmt.Println(acct.Plan.Key)         // your plan's key, one per quota
+fmt.Println(acct.Plan.Name)        // your plan's name, the one to show
 fmt.Println(acct.Usage.Requests)   // 580
 fmt.Println(acct.Usage.WindowEnd)  // when the quota resets
 ```
 
-Usage counts against your organization's quota, from `WindowStart` to `WindowEnd`: the same number a lookup is gated on. `HardLimit` is where answers stop (on the free plan, the quota); nil means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
+Usage counts against your organization's quota, from `WindowStart` to `WindowEnd`: the same number a lookup is gated on. `HardLimit` is where answers stop (on a free key, the quota); nil means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 ### Batch lookup
 
@@ -137,7 +137,7 @@ Every request names the SDK in its `User-Agent`, `internetdata-go/<version>`, ob
 
 ### A visitor's user agent
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (the Data plan) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
+Pass the `User-Agent` of the request you are deciding on, and on a paid plan that includes it the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
 
 ```go
 result, err := client.Lookup(ctx, ip, internetdata.UserAgent(r.UserAgent()))
@@ -384,7 +384,7 @@ Beyond the members every answer carries, each field is a pointer, because your k
 ```go
 internetdata.BoolValue(result.IsVpn)        // when you only want the flag
 result.IsVpn == nil                         // in the basics: not in this answer
-result.Company == nil                       // the company is the Data plan's
+result.Company == nil                       // the company is a paid plan's, and absent on one without it
 internetdata.BoolValue(result.CapReached)   // false on every answer
 ```
 
