@@ -32,7 +32,7 @@ type (
 //
 // Usage counts against the organization's quota, from WindowStart to
 // WindowEnd, and is the same number a lookup is gated on. HardLimit is where
-// answers stop (on the free plan, the quota); nil means never, the normal state
+// answers stop (on a free key, the quota); nil means never, the normal state
 // of a paid plan with no overage cap, which is not the same as zero. Usage can
 // lag by a few seconds, because requests are counted in memory and flushed in
 // aggregate.
