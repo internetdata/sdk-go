@@ -239,9 +239,9 @@ func (c *Client) MyIP(ctx context.Context, opts ...LookupOption) (*Result, error
 }
 
 // LookupASN answers what InternetData knows about one autonomous system: its
-// registration on every plan, and on a paid one its ASN Whois record and the
-// prefixes it announces. The number is sent as given, and an AS no database
-// knows is answered with empty values.
+// registration on every plan, and on a paid plan more, by tier: its ASN Whois
+// record and the prefixes it announces among them. The number is sent as
+// given, and an AS no database knows is answered with empty values.
 //
 // Not cached, and not batched: the cache and the batch are for addresses.
 // UserAgent is refused as a bad_request with nothing sent, since an AS answer
@@ -274,10 +274,11 @@ func (c *Client) LookupASN(
 }
 
 // LookupDomain answers what InternetData knows about one domain: on every plan
-// whether it is registered and which DNS record types it has, and on a paid one
-// the records themselves, its organization's IP ranges and whether it is a
-// disposable email domain. The domain is sent as given, path-escaped; the API
-// normalizes it and refuses one it cannot read as a bad_request.
+// whether it is registered and which DNS record types it has, and on a paid
+// plan more, by tier: the records themselves, its organization's IP ranges and
+// whether it is a disposable email domain among them. The domain is sent as
+// given, path-escaped; the API normalizes it and refuses one it cannot read as
+// a bad_request.
 //
 // Not cached, and not batched: the cache and the batch are for addresses.
 // UserAgent is refused as a bad_request with nothing sent, since a domain
@@ -782,10 +783,10 @@ func Timeout(d time.Duration) LookupOption {
 }
 
 // UserAgent sends the User-Agent header of the request you are deciding on with
-// this call. With every field, on a paid plan, the
-// answer then carries UserAgent: the agent it names, and whether this address
-// bears that out. The basics never carry one. An empty agent is none; a long one is sent
-// whole, and the API reads its first 1024 characters.
+// this call. On a paid plan that includes it, the answer then carries UserAgent:
+// the agent it names, and whether this address bears that out. The basics never
+// carry one. An empty agent is none; a long one is sent whole, and the API reads
+// its first 1024 characters.
 //
 // On a batch it is every address's agent, except one UserAgents names.
 // LookupASN, LookupDomain and MyEntitlement refuse one with a bad_request *Error.

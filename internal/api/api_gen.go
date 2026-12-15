@@ -1218,11 +1218,11 @@ type EntitlementError struct {
 type EntitlementPlan struct {
 	// Key The plan the organization is on, as an identifier that is never
 	// renamed or reused: `free` for the free plan, or a paid plan's key.
-	// Compare against it and show `name`. The Data plan is a key
-	// per quota (`data_1`, `data_2` and on), each named Data.
+	// Compare against it and show `name`. A paid plan is a key per
+	// quota, every quota's key carrying its plan's `name`.
 	//
 	//
-	// Example: data_4
+	// Example: starter_4
 	Key string `json:"key"`
 
 	// Name The plan's name, as the site and console show it: `Free` for
@@ -1230,7 +1230,7 @@ type EntitlementPlan struct {
 	// plan's name can change, and its key never does.
 	//
 	//
-	// Example: Data
+	// Example: Starter
 	Name string `json:"name"`
 
 	// Tier The field tier, which decides how much of a lookup answer comes
@@ -1534,7 +1534,7 @@ type LookupResponse struct {
 	// Tor Tor IP's row, `{}` when `is_tor` is false.
 	Tor ClassDetail `json:"tor"`
 
-	// UserAgent When the request sent `user_agent`, with every field, the agent it names and whether this address bears it out. Absent otherwise.
+	// UserAgent When the request sent `user_agent`, from the scale tier, the agent it names and whether this address bears it out. Absent otherwise.
 	UserAgent *UserAgentVerdict `json:"user_agent,omitempty"`
 
 	// Vpn VPN IP's row, `{}` when `is_vpn` is false. On a paid plan.
@@ -1977,7 +1977,7 @@ type DatabaseMetadataV2Params struct {
 
 // LookupMyIPParams defines parameters for LookupMyIP.
 type LookupMyIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. With every field, on a paid plan, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. From the scale tier, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -2010,7 +2010,7 @@ type OauthAuthorizeParamsCodeChallengeMethod string
 
 // LookupIPParams defines parameters for LookupIP.
 type LookupIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. With every field, on a paid plan, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. From the scale tier, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -2386,11 +2386,11 @@ type ClientInterface interface {
 
 	// LookupAsn ASN lookup
 	//
-	// Answers what InternetData knows about one autonomous system: its registration on every plan,
-	// and on a paid one its ASN Whois record, every prefix it announces in global BGP, with RPKI status,
-	// up to 20000 per address family, its rank, Tier 1 flag, upstreams, peers and downstreams from ASN
-	// Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts. An AS no
-	// database knows answers its number with empty values.
+	// Answers what InternetData knows about one autonomous system: its registration on every plan; from the
+	// starter tier its ASN Whois record and every prefix it announces in global BGP, with RPKI status, up to
+	// 20000 per address family; from the scale tier its rank, Tier 1 flag, upstreams, peers and downstreams
+	// from ASN Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts.
+	// An AS no database knows answers its number with empty values.
 	//
 	// Corresponds with GET /asn/{asn} (the `LookupAsn` operationId).
 	LookupAsn(ctx context.Context, asn string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2423,12 +2423,13 @@ type ClientInterface interface {
 
 	// LookupDomain Domain lookup
 	//
-	// Answers what InternetData knows about one domain from its latest snapshots: on every plan
-	// whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
-	// 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-	// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
-	// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
-	// redirects or links to it. An internationalized name is answered under its punycode spelling.
+	// Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
+	// is registered and which DNS record types it has; from the starter tier the records themselves, up to
+	// 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
+	// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
+	// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
+	// home page redirects or links to it; on the max tier the company IP Company names by it. An
+	// internationalized name is answered under its punycode spelling.
 	//
 	// Corresponds with GET /domain/{domain} (the `LookupDomain` operationId).
 	LookupDomain(ctx context.Context, domain string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2628,7 +2629,7 @@ type ClientInterface interface {
 	//
 	// Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
 	// decided by the presented key: on the free plan the fields in the address table's free column, on a
-	// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+	// paid plan its field tier's. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 	// and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 	//
 	// Corresponds with GET /{ip} (the `LookupIP` operationId).
@@ -2987,11 +2988,11 @@ func (c *Client) DatabaseMetadataV2(ctx context.Context, params *DatabaseMetadat
 
 // LookupAsn ASN lookup
 //
-// Answers what InternetData knows about one autonomous system: its registration on every plan,
-// and on a paid one its ASN Whois record, every prefix it announces in global BGP, with RPKI status,
-// up to 20000 per address family, its rank, Tier 1 flag, upstreams, peers and downstreams from ASN
-// Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts. An AS no
-// database knows answers its number with empty values.
+// Answers what InternetData knows about one autonomous system: its registration on every plan; from the
+// starter tier its ASN Whois record and every prefix it announces in global BGP, with RPKI status, up to
+// 20000 per address family; from the scale tier its rank, Tier 1 flag, upstreams, peers and downstreams
+// from ASN Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts.
+// An AS no database knows answers its number with empty values.
 //
 // Corresponds with GET /asn/{asn} (the `LookupAsn` operationId).
 func (c *Client) LookupAsn(ctx context.Context, asn string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3054,12 +3055,13 @@ func (c *Client) LookupBatch(ctx context.Context, body LookupBatchJSONRequestBod
 
 // LookupDomain Domain lookup
 //
-// Answers what InternetData knows about one domain from its latest snapshots: on every plan
-// whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
-// 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
-// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
-// redirects or links to it. An internationalized name is answered under its punycode spelling.
+// Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
+// is registered and which DNS record types it has; from the starter tier the records themselves, up to
+// 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
+// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
+// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
+// home page redirects or links to it; on the max tier the company IP Company names by it. An
+// internationalized name is answered under its punycode spelling.
 //
 // Corresponds with GET /domain/{domain} (the `LookupDomain` operationId).
 func (c *Client) LookupDomain(ctx context.Context, domain string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3369,7 +3371,7 @@ func (c *Client) OauthTokenWithFormdataBody(ctx context.Context, body OauthToken
 //
 // Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
 // decided by the presented key: on the free plan the fields in the address table's free column, on a
-// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+// paid plan its field tier's. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 // and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 //
 // Corresponds with GET /{ip} (the `LookupIP` operationId).
@@ -4713,11 +4715,11 @@ type ClientWithResponsesInterface interface {
 
 	// LookupAsnWithResponse ASN lookup
 	//
-	// Answers what InternetData knows about one autonomous system: its registration on every plan,
-	// and on a paid one its ASN Whois record, every prefix it announces in global BGP, with RPKI status,
-	// up to 20000 per address family, its rank, Tier 1 flag, upstreams, peers and downstreams from ASN
-	// Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts. An AS no
-	// database knows answers its number with empty values.
+	// Answers what InternetData knows about one autonomous system: its registration on every plan; from the
+	// starter tier its ASN Whois record and every prefix it announces in global BGP, with RPKI status, up to
+	// 20000 per address family; from the scale tier its rank, Tier 1 flag, upstreams, peers and downstreams
+	// from ASN Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts.
+	// An AS no database knows answers its number with empty values.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4752,12 +4754,13 @@ type ClientWithResponsesInterface interface {
 
 	// LookupDomainWithResponse Domain lookup
 	//
-	// Answers what InternetData knows about one domain from its latest snapshots: on every plan
-	// whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
-	// 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-	// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
-	// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
-	// redirects or links to it. An internationalized name is answered under its punycode spelling.
+	// Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
+	// is registered and which DNS record types it has; from the starter tier the records themselves, up to
+	// 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
+	// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
+	// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
+	// home page redirects or links to it; on the max tier the company IP Company names by it. An
+	// internationalized name is answered under its punycode spelling.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4963,7 +4966,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
 	// decided by the presented key: on the free plan the fields in the address table's free column, on a
-	// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+	// paid plan its field tier's. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 	// and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -6883,11 +6886,11 @@ func (c *ClientWithResponses) DatabaseMetadataV2WithResponse(ctx context.Context
 
 // LookupAsnWithResponse ASN lookup
 //
-// Answers what InternetData knows about one autonomous system: its registration on every plan,
-// and on a paid one its ASN Whois record, every prefix it announces in global BGP, with RPKI status,
-// up to 20000 per address family, its rank, Tier 1 flag, upstreams, peers and downstreams from ASN
-// Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts. An AS no
-// database knows answers its number with empty values.
+// Answers what InternetData knows about one autonomous system: its registration on every plan; from the
+// starter tier its ASN Whois record and every prefix it announces in global BGP, with RPKI status, up to
+// 20000 per address family; from the scale tier its rank, Tier 1 flag, upstreams, peers and downstreams
+// from ASN Extended, up to 20000 each (the counts beside them are always whole), and the domains it hosts.
+// An AS no database knows answers its number with empty values.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6940,12 +6943,13 @@ func (c *ClientWithResponses) LookupBatchWithResponse(ctx context.Context, body 
 
 // LookupDomainWithResponse Domain lookup
 //
-// Answers what InternetData knows about one domain from its latest snapshots: on every plan
-// whether it is registered and which DNS record types it has; on a paid one the records themselves, up to
-// 100 a type, the network announcing each address, the other domains on its first IPv4 address, the
-// domains naming it their nameserver or mail server, the company IP Company names by it, the organization's
-// IP ranges, whether it is a disposable email domain, what its home page says of itself and links to, and the domains whose home page
-// redirects or links to it. An internationalized name is answered under its punycode spelling.
+// Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
+// is registered and which DNS record types it has; from the starter tier the records themselves, up to
+// 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
+// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
+// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
+// home page redirects or links to it; on the max tier the company IP Company names by it. An
+// internationalized name is answered under its punycode spelling.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -7217,7 +7221,7 @@ func (c *ClientWithResponses) OauthTokenWithFormdataBodyWithResponse(ctx context
 //
 // Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
 // decided by the presented key: on the free plan the fields in the address table's free column, on a
-// paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
+// paid plan its field tier's. The path also takes `AS15169` or a domain, as internetdata.io's pages do,
 // and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
 //
 // Returns a wrapper object for the known response body format(s).

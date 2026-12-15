@@ -22,7 +22,7 @@ type (
 	BotDetail         = api.BotDetail
 	// UserAgentVerdict is whose bot the user agent sent with a lookup names,
 	// and whether this address bears that out. Only an answer to a lookup
-	// sent with UserAgent carries one, with every field.
+	// sent with UserAgent carries one, on a paid plan that includes it.
 	UserAgentVerdict = api.UserAgentVerdict
 	// Verdict is UserAgentVerdict.Verdict: VerdictVerified, VerdictSpoofed,
 	// VerdictUnverifiable or VerdictNotBot, or a verdict this release was not
