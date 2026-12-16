@@ -2,6 +2,25 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.5.0 - 2026-12-16
+
+### Features
+
+- Read IP Place: IsPlace and Place, its point nil where unknown ([`7475c04`](https://github.com/internetdata/sdk-go/commit/7475c0405dd257dd3a8be6e34674afc0010d35b1))
+- Middleware: allowBots sends the User-Agent of 2 more named crawlers ([`1af0b5f`](https://github.com/internetdata/sdk-go/commit/1af0b5f42be1559d9850fde1d5c91aa8d863abb6))
+- Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`c56f54e`](https://github.com/internetdata/sdk-go/commit/c56f54eed968701a78fd22b56a40ddfa297279ea))
+- Middleware: allowBots sends the User-Agent of 4 more named crawlers ([`d9eb73d`](https://github.com/internetdata/sdk-go/commit/d9eb73d2d5ed41f32809e488ed725128dd1e2d28))
+- Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`c7203c3`](https://github.com/internetdata/sdk-go/commit/c7203c39ebb6a4e9d0ca204882b15daa36054be6))
+
+### Fixes
+
+- Capped answer: the message says the organization's quota is used up ([`2a164bd`](https://github.com/internetdata/sdk-go/commit/2a164bd896fefc6c7c0c46e8f979c64489282c5f))
+- Test corpus: IP Place, the capped wording and new crawler terms ([`d5937a0`](https://github.com/internetdata/sdk-go/commit/d5937a0853734a78db2cc97574ed64509f15a944))
+- Spec 2026.12.16: IP Place's is_place and place ([`605ef73`](https://github.com/internetdata/sdk-go/commit/605ef7340280f457c6fffdf61479c56afec9d672))
+- Spec 2026.12.14.2: what a paid plan answers, with no plan named ([`a1779f9`](https://github.com/internetdata/sdk-go/commit/a1779f90138fda8d8a18da408930aa7c1e7d4436))
+- Spec 2026.12.14: an ISP proxy's medium confidence, reworded ([`1fbd2f2`](https://github.com/internetdata/sdk-go/commit/1fbd2f26feb58d69116d1ba14451d27d9d3e9195))
+- Spec 2026.12.12.2: two response examples follow what the API answers ([`a1d216c`](https://github.com/internetdata/sdk-go/commit/a1d216c2a99a4b297ab3938776eb8e3ffea736e5))
+
 ## 3.4.0 - 2026-12-11
 
 ### Features
