@@ -11,6 +11,7 @@ type (
 	ClassDetail       = api.ClassDetail
 	ProxyDetail       = api.ProxyDetail
 	IspproxyDetail    = api.IspproxyDetail
+	PlaceDetail       = api.PlaceDetail
 	PubproxyDetail    = api.PubproxyDetail
 	CarrierDetail     = api.CarrierDetail
 	SatelliteDetail   = api.SatelliteDetail

@@ -784,3 +784,111 @@ func TestAnIspproxyIsReadWithItsDaysHeldAndItsConfidenceAsServed(t *testing.T) {
 		t.Errorf("a bogon reads IsIspproxy = %v, Ispproxy = %+v, want false and empty", bogon.IsIspproxy, bogon.Ispproxy)
 	}
 }
+
+// IP Place's detail is read as served. Its point is null where the place's own
+// is not known, which reads nil and never 0 (the equator is a real latitude), a
+// number reads as a float, and a wrong type fails the call as it does anywhere
+// else. A free answer carries neither member and a bogon's both, empty.
+func TestAPlaceIsReadWithItsPointNullOrANumber(t *testing.T) {
+	placeWith := func(change map[string]any) string {
+		body := corpusBody("paid-every-detail")
+		detail := maps.Clone(body["place"].(map[string]any))
+		maps.Copy(detail, change)
+		body["place"] = detail
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(encoded)
+	}
+	lookup := func(body string) (*Result, error) {
+		transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: body}
+		return fixedClient(t, transport).Lookup(t.Context(), "1.1.1.1")
+	}
+
+	result, err := lookup(placeWith(nil))
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	place := result.Place
+	if !BoolValue(result.IsPlace) || place == nil || *place.Category != "airport" || *place.Name != "Heathrow Airport" ||
+		*place.Brand != "Heathrow Airport Holdings" || *place.City != "West Drayton" || *place.Country != "GB" ||
+		*place.Iata != "LHR" || *place.Confidence != "medium" ||
+		place.Latitude == nil || *place.Latitude != 51.4775 || place.Longitude == nil || *place.Longitude != -0.46139 {
+		t.Errorf("IsPlace = %v, Place = %+v, want the paid-every-detail answer's", result.IsPlace, place)
+	}
+
+	result, err = lookup(placeWith(map[string]any{"latitude": nil, "longitude": nil}))
+	if err != nil {
+		t.Fatalf("Lookup with a null point: %v", err)
+	}
+	if place = result.Place; place == nil || place.Latitude != nil || place.Longitude != nil || *place.Category != "airport" {
+		t.Errorf("Place = %+v, want its point nil and the rest as served", place)
+	}
+
+	result, err = lookup(placeWith(map[string]any{"latitude": 0, "longitude": 0, "confidence": "certain"}))
+	if err != nil {
+		t.Fatalf("Lookup with a point at 0: %v", err)
+	}
+	if place = result.Place; place == nil || place.Latitude == nil || *place.Latitude != 0 || place.Longitude == nil ||
+		*place.Longitude != 0 || *place.Confidence != "certain" {
+		t.Errorf("Place = %+v, want a point at 0, which is not null, and a confidence as served", place)
+	}
+
+	for _, change := range []map[string]any{
+		{"latitude": "51.4775"}, {"longitude": "x"}, {"latitude": true}, {"longitude": []any{}},
+		{"category": 7}, {"iata": 1},
+	} {
+		_, err := lookup(placeWith(change))
+		assertKind(t, err, KindServerError, http.StatusOK)
+	}
+
+	free, err := lookup(func() string {
+		encoded, _ := json.Marshal(corpusBody("free-answer"))
+		return string(encoded)
+	}())
+	if err != nil {
+		t.Fatalf("Lookup of a free answer: %v", err)
+	}
+	if free.IsPlace != nil || free.Place != nil {
+		t.Errorf("a free answer reads IsPlace = %v, Place = %+v, want both absent", free.IsPlace, free.Place)
+	}
+
+	bogon, err := newTestClient(t, newStub(nil)).Lookup(t.Context(), "10.0.0.1")
+	if err != nil {
+		t.Fatalf("Lookup of a bogon: %v", err)
+	}
+	if bogon.IsPlace == nil || *bogon.IsPlace || bogon.Place == nil || *bogon.Place != (PlaceDetail{}) {
+		t.Errorf("a bogon reads IsPlace = %v, Place = %+v, want false and empty", bogon.IsPlace, bogon.Place)
+	}
+
+	entry := func(ip string, change map[string]any) string {
+		var body map[string]any
+		if err := json.Unmarshal([]byte(placeWith(change)), &body); err != nil {
+			t.Fatal(err)
+		}
+		body["ip"] = ip
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return `"` + ip + `":` + string(encoded)
+	}
+	transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: `{"results":{` +
+		entry("45.83.91.1", map[string]any{"latitude": nil, "longitude": nil}) + `,` +
+		entry("45.83.91.2", nil) + `,` +
+		entry("45.83.91.3", map[string]any{"latitude": "x"}) + `},"errors":{}}`}
+	answers, err := fixedClient(t, transport).LookupBatch(t.Context(),
+		[]string{"45.83.91.1", "45.83.91.2", "45.83.91.3"})
+	if err != nil {
+		t.Fatalf("LookupBatch: %v", err)
+	}
+	if got := answers["45.83.91.1"]; got.Err != nil || got.Result.Place == nil || got.Result.Place.Latitude != nil ||
+		got.Result.Place.Longitude != nil {
+		t.Errorf("45.83.91.1 = %+v, want its place with a nil point", got)
+	}
+	if got := answers["45.83.91.2"]; got.Err != nil || got.Result.Place == nil || *got.Result.Place.Latitude != 51.4775 {
+		t.Errorf("45.83.91.2 = %+v, want its place with a point", got)
+	}
+	assertKind(t, answers["45.83.91.3"].Err, KindServerError, http.StatusOK)
+}

@@ -211,6 +211,44 @@ func TestAnIsIspproxyConditionBlocksAnISPProxyAndIsReportedInTheBasics(t *testin
 	}
 }
 
+// is_place and place are a paid plan's: a condition on either blocks an address
+// whose range serves a place, one on its category decides on the served string,
+// and in the basics, which carry neither, each is reported once and blocks nothing.
+func TestAnIsPlaceConditionBlocksAPlaceAndIsReportedInTheBasics(t *testing.T) {
+	for _, condition := range []middleware.BlockCondition{
+		{"is_place": true},
+		{"place": middleware.BlockCondition{"category": "airport"}},
+	} {
+		for name, blocked := range map[string]bool{"paid-every-detail": true, "free-answer": false} {
+			origin := serving(t, lookupBody(t, name), nil)
+			var warnings strings.Builder
+			core, err := middleware.New(middleware.Options[string]{
+				BaseURL:        origin.URL,
+				BlockCondition: middleware.Conditions{condition},
+				Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),
+			}, selectorOf(publicIP))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			lookup, err := core.Evaluate(t.Context(), "request")
+			if err != nil || lookup.Err != nil {
+				t.Fatalf("%s: Evaluate: %v, %v", name, err, lookup.Err)
+			}
+			if lookup.Blocked != blocked {
+				t.Errorf("%v over %s: Blocked = %v, want %v", condition, name, lookup.Blocked, blocked)
+			}
+			if (lookup.Result.IsPlace != nil) != blocked || internetdata.BoolValue(lookup.Result.IsPlace) != blocked {
+				t.Errorf("%s: attached IsPlace = %v, want %v where the answer carries it and nil where it does not",
+					name, lookup.Result.IsPlace, blocked)
+			}
+			if warned := strings.Contains(warnings.String(), "place"); warned == blocked {
+				t.Errorf("%v over %s: warned = %v (%q), want a warning naming the member in the basics alone",
+					condition, name, warned, warnings.String())
+			}
+		}
+	}
+}
+
 // A Result built by hand was served in full, so each of the eight reads as the
 // value it holds, and a bot condition decides on it.
 func TestAResultBuiltByHandHasEveryMemberServed(t *testing.T) {
