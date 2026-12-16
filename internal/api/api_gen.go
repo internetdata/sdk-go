@@ -518,7 +518,7 @@ type BatchLookupRequest struct {
 	// Ips Addresses.
 	Ips *[]string `json:"ips,omitempty"`
 
-	// UserAgents Each address's `User-Agent`, keyed by the string it is sent as in `ips`. With every field, that address's answer then carries `user_agent`, as a single lookup's does. Never kept.
+	// UserAgents Each address's `User-Agent`, keyed by the string it is sent as in `ips`. From the scale tier, that address's answer then carries `user_agent`, as a single lookup's does. Never kept.
 	UserAgents *map[string]string `json:"user_agents,omitempty"`
 }
 
@@ -1471,6 +1471,9 @@ type LookupResponse struct {
 	// IsMobproxy In Mobile Proxy IP's 90-day window. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
+	// IsPlace In IP Place: the address's range serves a place, such as an airport, a hotel or a campus. On a paid plan.
+	IsPlace *bool `json:"is_place,omitempty"`
+
 	// IsPubproxy In Public Proxy IP's 90-day window: a public proxy listens here, or its traffic left from here. On a paid plan.
 	IsPubproxy *bool `json:"is_pubproxy,omitempty"`
 
@@ -1506,6 +1509,9 @@ type LookupResponse struct {
 
 	// Mobproxy `{}` when `is_mobproxy` is false. On a paid plan.
 	Mobproxy *ProxyDetail `json:"mobproxy,omitempty"`
+
+	// Place IP Place's row, `{}` when `is_place` is false. From the scale tier.
+	Place *PlaceDetail `json:"place,omitempty"`
 
 	// Pubproxy `{}` when `is_pubproxy` is false. On a paid plan.
 	Pubproxy *PubproxyDetail `json:"pubproxy,omitempty"`
@@ -1577,6 +1583,36 @@ type OauthMetadata struct {
 
 	// TokenEndpointAuthMethodsSupported Always `none`. Every client is public and has no secret.
 	TokenEndpointAuthMethodsSupported *[]string `json:"token_endpoint_auth_methods_supported,omitempty"`
+}
+
+// PlaceDetail defines model for PlaceDetail.
+type PlaceDetail struct {
+	// Brand The brand or chain the place belongs to, empty where none is known.
+	Brand *string `json:"brand,omitempty"`
+
+	// Category The kind of place the range serves, such as `airport`, `hotel`, `stadium` or `university`: one of IP Place's categories, which grow over time.
+	Category *string `json:"category,omitempty"`
+
+	// City The place's city, or the range's where the place's is not known; empty for a place that moves.
+	City *string `json:"city,omitempty"`
+
+	// Confidence `high` where the range serves the place named, `medium` where it may serve any of an operator's sites.
+	Confidence *string `json:"confidence,omitempty"`
+
+	// Country ISO 3166 country code of the place, or of the range where the place's is not known.
+	Country *string `json:"country,omitempty"`
+
+	// Iata An airport's three-letter IATA code, empty for any other place.
+	Iata *string `json:"iata,omitempty"`
+
+	// Latitude The place's own latitude, `null` where it is not known. On the max tier.
+	Latitude *float64 `json:"latitude,omitempty"`
+
+	// Longitude The place's own longitude, `null` where it is not known. On the max tier.
+	Longitude *float64 `json:"longitude,omitempty"`
+
+	// Name The place's name, empty where it is not known or the place moves.
+	Name *string `json:"name,omitempty"`
 }
 
 // ProxyDetail defines model for ProxyDetail.
