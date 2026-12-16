@@ -101,7 +101,7 @@ func (e *CappedError[T]) Unwrap() error {
 }
 
 // The message every capped answer carries, naming no figure or plan.
-const cappedMessage = "this organization's lookups with every field are used up; this answer has the basics"
+const cappedMessage = "this organization's quota is used up; this answer has the basics"
 
 // capped is the error for an answer whose cap_reached is true, nil for any other.
 func capped[T any](result *T, reached *bool) error {
