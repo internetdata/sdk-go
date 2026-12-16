@@ -221,7 +221,7 @@ func assertNoPaidMember(t *testing.T, raw map[string]any) {
 	t.Helper()
 	for _, name := range []string{
 		"is_vpn", "is_hosting", "is_cdn", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy", "is_pubproxy",
-		"vpn", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "company", "abuse",
+		"is_place", "vpn", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "place", "company", "abuse",
 	} {
 		if _, served := raw[name]; served {
 			t.Errorf("a free key's answer carries %s, which is a paid plan's", name)
