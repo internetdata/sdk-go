@@ -208,9 +208,8 @@ func TestBogonIsAnsweredLocallyInTheFullPaidShape(t *testing.T) {
 			assertMember(t, answer, name, want)
 		}
 	}
-	listed := slices.Concat(bogon.FlagsFalse, bogon.EmptyObjects, bogon.EmptyLists)
 	for name := range wireNames(answer.Type()) {
-		if _, ok := bogon.Answer[name]; !ok && name != "ip" && !slices.Contains(listed, name) {
+		if _, ok := bogon.Answer[name]; !ok && name != "ip" {
 			assertAbsent(t, answer, name)
 		}
 	}
