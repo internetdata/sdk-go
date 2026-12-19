@@ -23,6 +23,11 @@
 # description's paragraph, where staticcheck and gopls do not read it. The last
 # three actions switch that line off and end each description with its own
 # "Deprecated: use ..." paragraph naming the replacement.
+#
+# Spec 2026.12.19 gave the items of AsnPrefix.other_origins format: int64, for
+# private-use AS numbers above 2^31; generated as served, OtherOrigins would stop
+# being a []int and become a []int64, and every caller that reads it as one would
+# stop compiling.
 overlay: 1.0.0
 info:
   title: Public types held at their v2 shape
@@ -39,6 +44,8 @@ actions:
   - target: $.components.schemas.Whois.properties.asn.format
     remove: true
   - target: $.components.schemas.SatelliteDetail.properties.asn.format
+    remove: true
+  - target: $.components.schemas.AsnPrefix.properties.other_origins.items.format
     remove: true
   - target: $.components.schemas.ClassDetail.properties.last_seen.format
     remove: true
