@@ -8,7 +8,10 @@ package middleware
 
 import (
 	"fmt"
+	"maps"
+	"math"
 	"reflect"
+	"slices"
 	"strings"
 
 	internetdata "github.com/internetdata/sdk-go/v3"
@@ -118,12 +121,15 @@ func MissingMembers(conditions Conditions, result *internetdata.Result) []string
 	return missing
 }
 
-// Validate refuses a condition that constrains nothing.
+// Validate refuses a condition that constrains nothing, and a number term that
+// cannot work as written.
 //
 // Ignoring false means BlockCondition{"is_vpn": false} and an empty one have no
 // terms left to satisfy, so they would match every answer and block all
 // traffic. Nobody writes that on purpose, and failing when the middleware is
-// built beats discovering it in production.
+// built beats discovering it in production. A NaN limit is the same mistake in
+// a member: every comparison with NaN is false, so the Bound holds for every
+// number.
 func Validate(conditions Conditions) error {
 	if len(conditions) == 0 {
 		return nil
@@ -134,6 +140,50 @@ func Validate(conditions Conditions) error {
 				"internetdata: block condition constrains nothing, which would block every "+
 					"request; a member set to false or nil is ignored, so state the positive "+
 					"signals you act on (got %v)", map[string]any(one))
+		}
+		if err := checkMembers(one, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkMembers(condition BlockCondition, prefix string) error {
+	for _, member := range slices.Sorted(maps.Keys(condition)) {
+		if err := checkTerm(condition[member], prefix+member, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTerm refuses what matchesValue would read wrongly, naming the member. A
+// Bound with no limit is ignored alone (ConstraintCount), but inside an AnyOf it
+// is a term that holds for every number.
+func checkTerm(want any, path string, inAnyOf bool) error {
+	switch w := want.(type) {
+	case BlockCondition:
+		return checkMembers(w, path+".")
+	case anyOf:
+		for _, entry := range w {
+			if err := checkTerm(entry, path, true); err != nil {
+				return err
+			}
+		}
+	case Bound:
+		limits := []*float64{w.GteV, w.GtV, w.LteV, w.LtV}
+		if slices.ContainsFunc(limits, func(limit *float64) bool { return limit != nil && math.IsNaN(*limit) }) {
+			return fmt.Errorf("internetdata: block condition term %s is a Bound with a NaN limit, which would "+
+				"match every number; give it a number with Gte, Gt, Lte or Lt", path)
+		}
+		if inAnyOf && w == (Bound{}) {
+			return fmt.Errorf("internetdata: block condition term %s is a Bound with no limit, which would "+
+				"match every number; give it a limit with Gte, Gt, Lte or Lt", path)
+		}
+	default:
+		if n, ok := asFloat(reflect.ValueOf(want)); ok && math.IsNaN(n) {
+			return fmt.Errorf("internetdata: block condition term %s is NaN, which no answer equals; "+
+				"give it a number", path)
 		}
 	}
 	return nil
