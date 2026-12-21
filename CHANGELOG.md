@@ -2,6 +2,23 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.5.1 - 2026-12-21
+
+### Fixes
+
+- Middleware: a NaN bound is refused when built ([`55fd39a`](https://github.com/internetdata/sdk-go/commit/55fd39a004e50c5d48bdd2743b7139d869df4e63))
+- Test corpus: six more crawler terms ([`5030db6`](https://github.com/internetdata/sdk-go/commit/5030db6c5d5853ae32e6e52be1bbbe944ecb7b88))
+- Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`201f19e`](https://github.com/internetdata/sdk-go/commit/201f19ebd9c71dcd70349e167dca8f29c194c54b))
+- Test corpus: six more crawler terms ([`3c18a06`](https://github.com/internetdata/sdk-go/commit/3c18a06aeb3ebfd80eee32fdf6a4355a02052e1f))
+- Middleware: allowBots sends the User-Agent of 6 more named crawlers ([`2ae9997`](https://github.com/internetdata/sdk-go/commit/2ae99972c21af1e2795fbf0466a78cd0ff1b4bfc))
+- Re-pin the spec to 2026.12.19: other_origins items are int64 ([`200aa61`](https://github.com/internetdata/sdk-go/commit/200aa6115e8b1918e352b66f5bb18d728d47f21a))
+- Test corpus: seven more crawler terms ([`ecd16bd`](https://github.com/internetdata/sdk-go/commit/ecd16bd41be3c3f4c1279cc850829dfa79fcf3f1))
+- Middleware: allowBots sends the User-Agent of 7 more named crawlers ([`d3456ed`](https://github.com/internetdata/sdk-go/commit/d3456edcb4f2510dcccf599abf22b477ebabe161))
+- Test corpus: two more crawler terms, and seven agents that are no crawler ([`c480f91`](https://github.com/internetdata/sdk-go/commit/c480f91cbea8723597169cb8dad5a1b28021fc8a))
+- Middleware: allowBots sends the User-Agent of 2 more named crawlers ([`f4b435d`](https://github.com/internetdata/sdk-go/commit/f4b435d238afcfe1f8fedf97c66ac36119e7b2da))
+- Test corpus: a bogon's is_place and place, and four more crawler terms ([`f8cb477`](https://github.com/internetdata/sdk-go/commit/f8cb4776b572561b3e98c6696101964c78d4aca6))
+- Middleware: allowBots sends the User-Agent of 4 more named crawlers ([`2e614c3`](https://github.com/internetdata/sdk-go/commit/2e614c37240f43f5a620747c225907bbeb5e7782))
+
 ## 3.5.0 - 2026-12-16
 
 ### Features
