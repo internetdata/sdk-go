@@ -1304,10 +1304,9 @@ type Identity struct {
 // IspproxyDetail ISP Proxy IP's detail: a proxy server in a datacenter, on address space an internet
 // service provider registers or announces, listed at least once in the last 90 days.
 type IspproxyDetail struct {
-	// Confidence How strongly the address is known to be an ISP proxy: `high` where a proxy service is
-	// known to sell or run it, `medium` where it runs as a proxy server that no proxy service
-	// is confirmed to sell (`provider`, where set, names the likely one), `low` where it
-	// shares a leased block with such addresses.
+	// Confidence How sure we are that the address is an ISP proxy: `high` where we're sure, `medium`
+	// where it likely is, and `low` where it may be, on evidence too weak to block it on
+	// alone.
 	Confidence *string `json:"confidence,omitempty"`
 
 	// FirstSeen The first day the address was listed as an ISP proxy, kept while it stays listed.
@@ -1316,7 +1315,7 @@ type IspproxyDetail struct {
 	// LastSeen The last day it was listed, earlier than the newest day once it is no longer listed.
 	LastSeen *string `json:"last_seen,omitempty"`
 
-	// Provider The proxy network's ID in its catalog, empty where unattributed.
+	// Provider The proxy network's ID in its catalog, empty where unattributed, and the likely one below `high` confidence.
 	Provider *string `json:"provider,omitempty"`
 
 	// ProviderName The name the catalog gives it.
@@ -1596,7 +1595,7 @@ type PlaceDetail struct {
 	// City The place's city, or the range's where the place's is not known; empty for a place that moves.
 	City *string `json:"city,omitempty"`
 
-	// Confidence `high` where the range serves the place named, `medium` where it may serve any of an operator's sites.
+	// Confidence `high` or `medium`: how sure we are that the range serves the place, `medium` less sure than `high`.
 	Confidence *string `json:"confidence,omitempty"`
 
 	// Country ISO 3166 country code of the place, or of the range where the place's is not known.
