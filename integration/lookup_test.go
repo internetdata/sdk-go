@@ -291,14 +291,14 @@ func TestMyEntitlementNamesTheKeysPlanAndItsUsage(t *testing.T) {
 }
 
 // A lookup with no key is answered the basics until its source address has used
-// the day's allowance, then refused a 429 with no Retry-After, which no retry
+// its own quota, then refused a 429 with no Retry-After, which no retry
 // helps: the run says so rather than failing on an address it shares.
 func skipIfKeylessLookupsAreSpent(t *testing.T, err error) {
 	t.Helper()
 	var refused *internetdata.Error
 	if errors.As(err, &refused) && refused.Kind == internetdata.KindQuotaExceeded &&
 		refused.StatusCode == http.StatusTooManyRequests {
-		t.Skip("this run's address has used its lookups without a key for the UTC day: " + refused.Message)
+		t.Skip("this run's address has used its quota without a key: " + refused.Message)
 	}
 }
 

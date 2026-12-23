@@ -687,7 +687,7 @@ func TestALargeBatchIsSentInChunksOfAThousand(t *testing.T) {
 }
 
 // A per-entry failure carries no headers, so its 429 can only be a spent
-// allowance, and a 500 is the server's; neither is retried per entry, because
+// quota, and a 500 is the server's; neither is retried per entry, because
 // retries belong to the call and the call succeeded.
 func TestAnEntryErrorIsClassifiedByItsStatus(t *testing.T) {
 	c := batchCase(t, "an-entry-error-is-classified-by-its-status")

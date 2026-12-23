@@ -322,8 +322,8 @@ func TestANegativePerCallRetryCountIsRefusedBeforeAnythingAnswers(t *testing.T) 
 	}
 }
 
-// A 429 with no Retry-After is a spent allowance, and retrying it is hammering
-// a quota that will not recover until its window rolls over.
+// A 429 with no Retry-After is a spent quota, and retrying it is hammering it,
+// since it will not recover until its window rolls over.
 func TestALookupsSpentQuotaIsNeverRetried(t *testing.T) {
 	stub := newStub(map[string]stubRoute{
 		"9.9.9.9": {

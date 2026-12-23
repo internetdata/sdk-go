@@ -14,12 +14,11 @@ import (
 //
 // KindRateLimited and KindQuotaExceeded both arrive as HTTP 429 and are NOT the
 // same thing. A rate limit is the API protecting itself, carries Retry-After,
-// and retrying works. A spent allowance carries no such header and retrying
-// soon will not help. It is the organization's quota or a paid plan's overage
-// cap, until it resets or the organization turns on overage or raises the cap,
-// or, with no key, the address's lookups for the UTC day, used until 00:00 UTC,
-// which a free key gets past. The header is the only thing that distinguishes
-// the two.
+// and retrying works. A spent quota carries no such header and retrying soon
+// will not help. It is the organization's quota or a paid plan's overage cap,
+// until it resets or the organization turns on overage or raises the cap, or,
+// with no key, the address's own quota, which a free key gets past. The header
+// is the only thing that distinguishes the two.
 type ErrorKind string
 
 const (

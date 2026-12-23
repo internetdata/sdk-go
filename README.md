@@ -224,7 +224,7 @@ if errors.As(err, &apiErr) {
 
 `Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A lookup's `Message` is the API's explanation. A database call's is its `rc`, which is what separates two refusals that share a status: `NOT_LICENSED` means buy it, `LICENSE_EXPIRED` means renew it, and `IP_NOT_ALLOWED` means the call came from an address the key or its organization does not allow, and all three are `403`.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets. The library retries rate limits for you, but never `quota_exceeded`. An answer whose `cap_reached` is `true` (none today) raises `quota_exceeded` too, with status 200 and the answer in a `*internetdata.CappedError`: [above](#when-your-quota-is-spent).
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`: a spent quota, the organization's (or a paid key's overage cap) or, with no key, the address's own, and it lasts until the quota resets. The library retries rate limits for you, but never `quota_exceeded`. An answer whose `cap_reached` is `true` (none today) raises `quota_exceeded` too, with status 200 and the answer in a `*internetdata.CappedError`: [above](#when-your-quota-is-spent).
 
 ### Databases
 

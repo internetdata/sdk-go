@@ -1491,7 +1491,7 @@ type LookupResponse struct {
 	// IsSSH In SSH IP: an SSH server answered here. On a paid plan.
 	IsSSH *bool `json:"is_ssh,omitempty"`
 
-	// IsTor In Tor IP: a Tor exit.
+	// IsTor In Tor IP: a Tor node.
 	IsTor bool `json:"is_tor"`
 
 	// IsVpn In VPN IP: a VPN service's server. On a paid plan.

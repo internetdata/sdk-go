@@ -520,8 +520,8 @@ func TestRetriesAreConfigurable(t *testing.T) {
 	}
 }
 
-// A 429 with no Retry-After is a spent allowance, and retrying it is hammering
-// a quota that will not recover until its window rolls over.
+// A 429 with no Retry-After is a spent quota, and retrying it is hammering
+// it, since it will not recover until its window rolls over.
 func TestASpentQuotaIsNeverRetried(t *testing.T) {
 	stub := newStub(map[string]stubRoute{
 		pathList: {status: http.StatusTooManyRequests, body: map[string]string{"rc": "QUOTA_EXCEEDED"}},
