@@ -4,13 +4,16 @@
 package middleware_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -460,5 +463,65 @@ func lookupBody(t *testing.T, name string) map[string]any {
 		}
 	}
 	t.Fatalf("no %s in the corpus's lookup cases", name)
+	return nil
+}
+
+// Answers differ in which members they lack, and each is named once however
+// they combine and however many requests lack them.
+func TestEachMissingMemberIsNamedOnce(t *testing.T) {
+	body := lookupBody(t, "paid-full-shape")
+	// An empty vpn is a false flag's, with nothing to lack inside it.
+	served := map[string]any{"vpn": map[string]any{}}
+	var mu sync.Mutex
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answer := maps.Clone(body)
+		answer["ip"] = strings.TrimPrefix(r.URL.Path, "/")
+		if answer["ip"] == publicIP {
+			mu.Lock()
+			maps.Copy(answer, served)
+			mu.Unlock()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(answer)
+	}))
+	t.Cleanup(origin.Close)
+	var logged []string
+	core, err := middleware.New(middleware.Options[string]{
+		BaseURL: origin.URL,
+		BlockCondition: middleware.Conditions{
+			{"location": middleware.BlockCondition{"first": 1, "second": 2}},
+			{"vpn": middleware.BlockCondition{"third": 3}},
+		},
+		Logger: slog.New(recording{&logged}),
+	}, func(address string) string { return address })
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	for n, peer := range []string{publicIP, "9.9.9.10"} {
+		for range 50 {
+			if _, err := core.Evaluate(t.Context(), peer); err != nil {
+				t.Fatalf("Evaluate: %v", err)
+			}
+		}
+		if len(logged) != n+1 {
+			t.Fatalf("after %s: warned %d times, want %d: %q", peer, len(logged), n+1, logged)
+		}
+	}
+	if !strings.Contains(logged[0], "names location.first, location.second,") {
+		t.Errorf("warned %q, want the two members the first answer lacks, sorted", logged[0])
+	}
+	if !strings.Contains(logged[1], "names vpn.third,") {
+		t.Errorf("warned %q, want only the member not named before", logged[1])
+	}
+}
+
+// The messages logged, kept as written.
+type recording struct{ messages *[]string }
+
+func (r recording) Enabled(context.Context, slog.Level) bool { return true }
+func (r recording) WithAttrs([]slog.Attr) slog.Handler       { return r }
+func (r recording) WithGroup(string) slog.Handler            { return r }
+func (r recording) Handle(_ context.Context, record slog.Record) error {
+	*r.messages = append(*r.messages, record.Message)
 	return nil
 }

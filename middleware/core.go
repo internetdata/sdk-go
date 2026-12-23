@@ -126,7 +126,7 @@ type Core[Req any] struct {
 	onMissingField MissingFieldAction
 	skip           func(Req) bool
 	agents         *agentLedger
-	warn           func(string)
+	warned         warnedKinds
 	logger         *slog.Logger
 	cappedLog      *window
 }
@@ -194,7 +194,6 @@ func New[Req any](options Options[Req], defaultIPSelector IPSelector[Req]) (*Cor
 		onMissingField: action,
 		skip:           options.Skip,
 		agents:         agents,
-		warn:           onceEach(func(message string) { logger.Warn(message) }),
 		logger:         logger,
 		cappedLog:      &window{every: cappedLogEvery, now: time.Now},
 	}, nil
@@ -224,7 +223,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	ip := strings.TrimSpace(c.selector(request))
 	if ip == "" {
-		c.warn("could not resolve a client address from this request; pass an IPSelector " +
+		c.warnOnce("no-address", "could not resolve a client address from this request; pass an IPSelector "+
 			"that knows where yours comes from")
 		return &Lookup{
 			Err:     errors.New("internetdata: no client address on the request"),
@@ -234,8 +233,8 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	if internetdata.IsBogon(ip) {
 		// Expected in local development. Anywhere else it means a proxy sits
 		// in front and its own address is what reached us.
-		c.warn(fmt.Sprintf("resolved the client address as %s, which is not a public address. "+
-			"If this application runs behind a proxy or load balancer, configure its "+
+		c.warnOnce("not-public", fmt.Sprintf("resolved the client address as %s, which is not a public "+
+			"address. If this application runs behind a proxy or load balancer, configure its "+
 			"trusted-proxy setting or pass an IPSelector that reads your edge's header.", ip))
 	}
 
@@ -260,9 +259,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		}
 	}
 	if claim.sent != "" && !result.IsBogon && result.UserAgent == nil {
-		if err := c.report("AllowBots sent the request's user agent, and the answer carries no " +
-			"user_agent verdict, so no crawler is let through: only an answer on a paid plan " +
-			"that includes it carries one"); err != nil {
+		if err := c.reportNoVerdict(); err != nil {
 			return nil, err
 		}
 	}
@@ -302,22 +299,45 @@ func (c *Core[Req]) reportMissing(result *internetdata.Result, sentNoAgent bool)
 	if len(missing) == 0 {
 		return nil
 	}
-	return c.report(fmt.Sprintf("block condition names %s, which your plan does not include, so "+
-		"those terms can never match; an absent member means \"not in your plan\", not "+
-		"\"checked, and no\"", strings.Join(missing, ", ")))
+	slices.Sort(missing)
+	if c.onMissingField == MissingFieldError {
+		return errors.New("internetdata: " + planGap(missing))
+	}
+	// Each member is named once, whichever others an answer lacks beside it.
+	unnamed := slices.DeleteFunc(missing, func(member string) bool { return !c.warned.first("missing " + member) })
+	if len(unnamed) > 0 {
+		c.logger.Warn(planGap(unnamed))
+	}
+	return nil
 }
 
-// report says what the plan does not serve as OnMissingField asks: an error,
-// a warning once, or nothing.
-func (c *Core[Req]) report(message string) error {
+func planGap(members []string) string {
+	return fmt.Sprintf("block condition names %s, which your plan does not include, so "+
+		"those terms can never match; an absent member means \"not in your plan\", not "+
+		"\"checked, and no\"", strings.Join(members, ", "))
+}
+
+// reportNoVerdict says, as OnMissingField asks, that an agent was sent and no
+// verdict came back.
+func (c *Core[Req]) reportNoVerdict() error {
+	const message = "AllowBots sent the request's user agent, and the answer carries no " +
+		"user_agent verdict, so no crawler is let through: only an answer on a paid plan " +
+		"that includes it carries one"
 	switch c.onMissingField {
 	case MissingFieldIgnore:
 		return nil
 	case MissingFieldError:
 		return errors.New("internetdata: " + message)
 	}
-	c.warn(message)
+	c.warnOnce("no-verdict", message)
 	return nil
+}
+
+// warnOnce logs the first warning of its kind and no later one.
+func (c *Core[Req]) warnOnce(kind, message string) {
+	if c.warned.first(kind) {
+		c.logger.Warn(message)
+	}
 }
 
 // Selectors are the shared implementations, bound to one framework's request
@@ -399,18 +419,25 @@ func (w *window) open() bool {
 	return true
 }
 
-// A misconfiguration is the same on every request, so saying so once is a
-// warning and saying so a million times is an outage of its own.
-func onceEach(sink func(string)) func(string) {
-	var mu sync.Mutex
-	seen := map[string]bool{}
-	return func(message string) {
-		mu.Lock()
-		defer mu.Unlock()
-		if seen[message] {
-			return
-		}
-		seen[message] = true
-		sink(message)
+// warnedKinds remembers which warnings were logged. A misconfiguration is the
+// same on every request, so saying so once is a warning and saying so a million
+// times is an outage of its own. It holds the kind of a warning and never its
+// text, which can hold what a visitor wrote.
+type warnedKinds struct {
+	mu   sync.Mutex
+	seen map[string]bool
+}
+
+// first reports whether kind has not been warned of, and remembers it.
+func (w *warnedKinds) first(kind string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.seen[kind] {
+		return false
 	}
+	if w.seen == nil {
+		w.seen = map[string]bool{}
+	}
+	w.seen[kind] = true
+	return true
 }

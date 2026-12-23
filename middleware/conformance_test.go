@@ -7,8 +7,13 @@ package middleware_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
 	"os"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	internetdata "github.com/internetdata/sdk-go/v3"
@@ -45,6 +50,10 @@ type corpusData struct {
 		Crawlers []string `json:"crawlers"`
 		Others   []string `json:"others"`
 	} `json:"crawlerAgents"`
+	IPv6Spellings []struct {
+		Carries string   `json:"carries"`
+		IPs     []string `json:"ips"`
+	} `json:"ipv6Spellings"`
 	Middleware struct {
 		Conditions []struct {
 			Name      string          `json:"name"`
@@ -62,8 +71,85 @@ type corpusData struct {
 			Why       string          `json:"why"`
 			Condition json.RawMessage `json:"condition"`
 		} `json:"invalidConditions"`
-		QuotaSpent quotaCase `json:"quotaSpent"`
+		QuotaSpent   quotaCase `json:"quotaSpent"`
+		BogonWarning struct {
+			Why      string   `json:"why"`
+			IPs      []string `json:"ips"`
+			Warnings int      `json:"warnings"`
+			Zoned    struct {
+				IP    string `json:"ip"`
+				Names string `json:"names"`
+			} `json:"zoned"`
+		} `json:"bogonWarning"`
 	} `json:"middleware"`
+}
+
+// A middleware reading a visitor's address from a header, as the corpus's
+// bogonWarning is served, with its warnings and lookups counted.
+func headerCore(t *testing.T, logged *strings.Builder, requests *atomic.Int32) func(ip string) {
+	t.Helper()
+	selectors := middleware.BindSelectors(func(header http.Header) middleware.RequestView {
+		return middleware.RequestView{Header: header.Get, FrameworkIP: func() string { return "" }}
+	})
+	core, err := middleware.New(middleware.Options[http.Header]{
+		BaseURL:        serving(t, freeAnswer(t), requests).URL,
+		BlockCondition: middleware.Conditions{{"is_bot": true}},
+		Logger:         slog.New(slog.NewTextHandler(logged, nil)),
+	}, selectors.Header("X-Client-IP"))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return func(ip string) {
+		t.Helper()
+		header := http.Header{}
+		header.Set("X-Client-IP", ip)
+		lookup, err := core.Evaluate(t.Context(), header)
+		if err != nil || lookup.Err != nil || lookup.IP != ip {
+			t.Fatalf("%q: Evaluate = %+v, %v", ip, lookup, err)
+		}
+	}
+}
+
+// A visitor can write a different private address into a header on every
+// request, so the warning about one is once per middleware, naming the first,
+// and leaves a warning of another kind to come out.
+func TestCorpusTheBogonWarningIsOnceWhateverTheAddress(t *testing.T) {
+	c := corpus(t).Middleware.BogonWarning
+	if len(c.IPs) < 2 || c.Warnings != 1 {
+		t.Fatalf("the corpus carries %+v, want several addresses and one warning", c)
+	}
+	var logged strings.Builder
+	var requests atomic.Int32
+	evaluate := headerCore(t, &logged, &requests)
+	for _, ip := range c.IPs {
+		evaluate(ip)
+	}
+	if got := strings.Count(logged.String(), "\n"); got != c.Warnings {
+		t.Errorf("warned %d times for %d addresses, want %d (%s): %s", got, len(c.IPs), c.Warnings, c.Why, logged.String())
+	}
+	if first := logged.String(); !strings.Contains(first, "not a public address") || !strings.Contains(first, c.IPs[0]) {
+		t.Errorf("warned %q, want the first address named as not a public address", first)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("the origin got %d requests, want none for a bogon", got)
+	}
+	evaluate(publicIP)
+	if got := logged.String(); strings.Count(got, "\n") != c.Warnings+1 || !strings.Contains(got, "is_bot") {
+		t.Errorf("warned %q, want the plan gap naming is_bot after the bogon warning", got)
+	}
+}
+
+// Twenty thousand different private addresses are one warning.
+func TestTwentyThousandPrivateAddressesAreOneWarning(t *testing.T) {
+	var logged strings.Builder
+	var requests atomic.Int32
+	evaluate := headerCore(t, &logged, &requests)
+	for n := range 20_000 {
+		evaluate(fmt.Sprintf("10.%d.%d.%d", n>>16, n>>8&0xff, n&0xff))
+	}
+	if got := strings.Count(logged.String(), "\n"); got != 1 {
+		t.Errorf("warned %d times for 20000 private addresses, want once", got)
+	}
 }
 
 func TestCorpusConditions(t *testing.T) {
