@@ -163,8 +163,11 @@ func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*
 		return nil, err
 	}
 	if _, err := netip.ParseAddr(ip); err != nil {
+		// Escaped as %q escapes it, between the single quotes every library uses.
+		quoted := strconv.Quote(ip)
 		return nil, &Error{Kind: KindBadRequest, Message: fmt.Sprintf(
-			"%q is not an IP address; look an AS up with LookupASN and a domain with LookupDomain", ip)}
+			"'%s' is not an IP address: look up an AS with LookupASN, and a domain with LookupDomain",
+			quoted[1:len(quoted)-1])}
 	}
 	ip = canonical(ip)
 	if IsBogon(ip) {
