@@ -22,8 +22,8 @@ import (
 //
 // Only the members you name are considered, and they must all hold. A member
 // set to false or nil is ignored entirely - a condition states the positive
-// signals you act on, so there is no way to write "block when this is false",
-// which would otherwise read as blocking everybody.
+// signals you act on, so it cannot read as blocking everybody. A false inside
+// an any-of is a value like any other, and matches a false flag.
 //
 //	middleware.BlockCondition{"location": middleware.BlockCondition{"country": middleware.AnyOf("CU", "IR", "KP")}}
 //	middleware.BlockCondition{"asn": middleware.BlockCondition{"type": "hosting"}}
@@ -167,9 +167,10 @@ func checkMembers(condition BlockCondition, prefix string) error {
 }
 
 // checkTerm refuses what matchesValue would read wrongly, naming the member. A
-// nil or false member is ignored, but inside a list it is a term that never
-// matches. A Bound with no limit is ignored alone (ConstraintCount), but inside
-// a list it is a term that holds for every number.
+// nil member is ignored, but inside a list it is a term that never matches. A
+// Bound with no limit and a condition constraining nothing are ignored alone
+// (ConstraintCount), but inside a list they are terms that hold for every
+// number and every object.
 func checkTerm(want any, path string, inList bool) error {
 	if isPlainBound(want) {
 		return fmt.Errorf("internetdata: block condition term %s is a bound written as a plain map, %v, "+
@@ -181,6 +182,10 @@ func checkTerm(want any, path string, inList bool) error {
 			return nil
 		}
 	case BlockCondition:
+		if inList && ConstraintCount(w) == 0 {
+			return fmt.Errorf("internetdata: block condition term %s is a condition constraining nothing, "+
+				"which would match every object; state the signals you act on", path)
+		}
 		return checkMembers(w, path+".")
 	case Bound:
 		limits := []*float64{w.GteV, w.GtV, w.LteV, w.LtV}

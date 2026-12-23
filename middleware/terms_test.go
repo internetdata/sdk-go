@@ -375,3 +375,24 @@ func TestEveryTermTypeTheContractNamesIsAccepted(t *testing.T) {
 		t.Fatalf("Validate: %v", err)
 	}
 }
+
+// Inside a list, a condition with no term left holds for every object, so a
+// value left unset in it would block every request.
+func TestAListHoldingAConditionThatConstrainsNothingIsRefused(t *testing.T) {
+	cases := map[string]any{
+		"a slice":          []middleware.BlockCondition{{"country": nil}},
+		"AnyOf":            middleware.AnyOf(middleware.BlockCondition{}),
+		"beside a term":    []any{middleware.BlockCondition{"country": "AT"}, middleware.BlockCondition{"country": false}},
+		"an empty list in": []middleware.BlockCondition{{"country": []string{}}},
+		"a list in a list": []any{[]middleware.BlockCondition{{}}},
+	}
+	for name, term := range cases {
+		t.Run(name, func(t *testing.T) {
+			conditions := middleware.Conditions{{"location": term}}
+			err := middleware.Validate(conditions)
+			if err == nil || !strings.Contains(err.Error(), "location") {
+				t.Errorf("Validate = %v, want a refusal naming location", err)
+			}
+		})
+	}
+}
