@@ -30,9 +30,11 @@ import (
 //	middleware.BlockCondition{"is_vpn": true, "vpn": middleware.BlockCondition{"provider": "nordvpn"}}
 //	middleware.BlockCondition{"resproxy": middleware.BlockCondition{"hits": middleware.Gte(5)}}
 //
-// A value may be a scalar (equality, strings without regard to case), an AnyOf,
-// a Bound, or a nested BlockCondition. Against a member the answer holds as a
-// list, it matches when any one element does:
+// A value may be a scalar (equality, strings without regard to case; a defined
+// type such as internetdata.VerdictSpoofed counts as its kind), an AnyOf or any
+// slice of such values (any-of), a Bound, or a nested BlockCondition. Validate
+// refuses any other value, which no answer could match. Against a member the
+// answer holds as a list, a value matches when any one element does:
 //
 //	middleware.BlockCondition{"pubproxy": middleware.BlockCondition{"protocols": "socks5"}}
 //	middleware.BlockCondition{"web": middleware.BlockCondition{"port": 443, "server": "nginx"}}
@@ -74,7 +76,8 @@ func (b Bound) Lte(v float64) Bound { b.LteV = &v; return b }
 // Lt narrows an existing bound.
 func (b Bound) Lt(v float64) Bound { b.LtV = &v; return b }
 
-// AnyOf matches a member equal to any one of these, for an enum-like field.
+// AnyOf matches a member equal to any one of these, for an enum-like field. A
+// slice, []string{"hosting", "education"}, says the same.
 func AnyOf(values ...any) anyOf { return anyOf(values) }
 
 type anyOf []any
@@ -105,6 +108,9 @@ func Matches(conditions Conditions, result *internetdata.Result) bool {
 // A term inside company or abuse over an answer without that object reports the
 // object's name (company), never matches and never panics.
 //
+// A number, a string or a flag holds no members, so a nested condition inside
+// one can never match, and each of its terms is reported by its path too.
+//
 // A bogon's answer reports nothing missing: it is synthesized in the widest
 // shape, so every member is present but a user agent's verdict, which the API
 // answers for a bogon and the client does not, and which no plan gap explains.
@@ -121,15 +127,18 @@ func MissingMembers(conditions Conditions, result *internetdata.Result) []string
 	return missing
 }
 
-// Validate refuses a condition that constrains nothing, and a number term that
-// cannot work as written.
+// Validate refuses a condition that constrains nothing, and a term no answer
+// could match or every number would.
 //
 // Ignoring false means BlockCondition{"is_vpn": false} and an empty one have no
 // terms left to satisfy, so they would match every answer and block all
 // traffic. Nobody writes that on purpose, and failing when the middleware is
 // built beats discovering it in production. A NaN limit is the same mistake in
 // a member: every comparison with NaN is false, so the Bound holds for every
-// number.
+// number. A term of a type that cannot be compared (a pointer, a struct, a
+// plain map) or a plain NaN is the opposite one: it blocks nobody and says
+// nothing. A bound written as a map, {"gte": 5}, is such a term: write
+// Gte(5).
 func Validate(conditions Conditions) error {
 	if len(conditions) == 0 {
 		return nil
@@ -158,35 +167,68 @@ func checkMembers(condition BlockCondition, prefix string) error {
 }
 
 // checkTerm refuses what matchesValue would read wrongly, naming the member. A
-// Bound with no limit is ignored alone (ConstraintCount), but inside an AnyOf it
-// is a term that holds for every number.
-func checkTerm(want any, path string, inAnyOf bool) error {
+// nil or false member is ignored, but inside a list it is a term that never
+// matches. A Bound with no limit is ignored alone (ConstraintCount), but inside
+// a list it is a term that holds for every number.
+func checkTerm(want any, path string, inList bool) error {
+	if isPlainBound(want) {
+		return fmt.Errorf("internetdata: block condition term %s is a bound written as a plain map, %v, "+
+			"which no answer matches; build it with Bound, as in middleware.Gte(5)", path, want)
+	}
 	switch w := want.(type) {
+	case nil:
+		if !inList {
+			return nil
+		}
 	case BlockCondition:
 		return checkMembers(w, path+".")
-	case anyOf:
-		for _, entry := range w {
-			if err := checkTerm(entry, path, true); err != nil {
-				return err
-			}
-		}
 	case Bound:
 		limits := []*float64{w.GteV, w.GtV, w.LteV, w.LtV}
 		if slices.ContainsFunc(limits, func(limit *float64) bool { return limit != nil && math.IsNaN(*limit) }) {
 			return fmt.Errorf("internetdata: block condition term %s is a Bound with a NaN limit, which would "+
 				"match every number; give it a number with Gte, Gt, Lte or Lt", path)
 		}
-		if inAnyOf && w == (Bound{}) {
+		if inList && w == (Bound{}) {
 			return fmt.Errorf("internetdata: block condition term %s is a Bound with no limit, which would "+
 				"match every number; give it a limit with Gte, Gt, Lte or Lt", path)
 		}
+		return nil
 	default:
-		if n, ok := asFloat(reflect.ValueOf(want)); ok && math.IsNaN(n) {
+		if terms, ok := termsOf(want); ok {
+			for _, term := range terms {
+				if err := checkTerm(term, path, true); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		value := reflect.ValueOf(want)
+		number, isNumber := asFloat(value)
+		if isNumber && math.IsNaN(number) {
 			return fmt.Errorf("internetdata: block condition term %s is NaN, which no answer equals; "+
 				"give it a number", path)
 		}
+		if isNumber || value.Kind() == reflect.String || value.Kind() == reflect.Bool {
+			return nil
+		}
 	}
-	return nil
+	return fmt.Errorf("internetdata: block condition term %s is a %T, which no answer matches; use a "+
+		"string, a number, a bool, a slice or AnyOf of those, a Bound, or a nested BlockCondition", path, want)
+}
+
+// A map of nothing but a bound's operators, which names no member any answer
+// holds.
+func isPlainBound(want any) bool {
+	value := reflect.ValueOf(want)
+	if value.Kind() != reflect.Map || value.Type().Key().Kind() != reflect.String || value.Len() == 0 {
+		return false
+	}
+	for _, key := range value.MapKeys() {
+		if !slices.Contains([]string{"gte", "gt", "lte", "lt"}, key.String()) {
+			return false
+		}
+	}
+	return true
 }
 
 // ConstraintCount reports how many leaf constraints a condition carries.
@@ -194,11 +236,6 @@ func ConstraintCount(condition any) int {
 	switch v := condition.(type) {
 	case nil:
 		return 0
-	case bool:
-		if !v {
-			return 0
-		}
-		return 1
 	case BlockCondition:
 		n := 0
 		for _, entry := range v {
@@ -211,16 +248,35 @@ func ConstraintCount(condition any) int {
 			n += ConstraintCount(entry)
 		}
 		return n
-	case anyOf:
-		return len(v)
 	case Bound:
 		if v == (Bound{}) {
 			return 0
 		}
 		return 1
-	default:
-		return 1
 	}
+	if terms, ok := termsOf(condition); ok {
+		return len(terms)
+	}
+	if value := reflect.ValueOf(condition); value.Kind() == reflect.Bool && !value.Bool() {
+		return 0
+	}
+	return 1
+}
+
+// The terms of an any-of: AnyOf's, or those of any slice or array.
+func termsOf(want any) ([]any, bool) {
+	if terms, ok := want.(anyOf); ok {
+		return terms, true
+	}
+	value := reflect.ValueOf(want)
+	if value.Kind() != reflect.Slice && value.Kind() != reflect.Array {
+		return nil, false
+	}
+	terms := make([]any, value.Len())
+	for i := range terms {
+		terms[i] = value.Index(i).Interface()
+	}
+	return terms, true
 }
 
 func collectMissing(condition BlockCondition, value reflect.Value, prefix string, seen map[string]bool,
@@ -240,7 +296,10 @@ func collectMissing(condition BlockCondition, value reflect.Value, prefix string
 		}
 		nested, isObject := want.(BlockCondition)
 		got := deref(field)
-		if isObject && got.Kind() == reflect.Struct && !isEmptyObject(got) {
+		// A list is never missing, and an object served empty is a real answer.
+		// A number, a string or a flag holds no members, so every term inside
+		// one is missing.
+		if isObject && got.Kind() != reflect.Slice && (got.Kind() != reflect.Struct || !isEmptyObject(got)) {
 			collectMissing(nested, got, path+".", seen, missing)
 		}
 	}
@@ -277,14 +336,15 @@ func matchesValue(want any, got reflect.Value, prefix string) bool {
 		}
 		return false
 	}
-	switch w := want.(type) {
-	case anyOf:
-		for _, entry := range w {
-			if matchesValue(entry, got, prefix) {
+	if terms, ok := termsOf(want); ok {
+		for _, term := range terms {
+			if matchesValue(term, got, prefix) {
 				return true
 			}
 		}
 		return false
+	}
+	switch w := want.(type) {
 	case Bound:
 		return matchesBound(w, got)
 	case BlockCondition:
@@ -292,20 +352,28 @@ func matchesValue(want any, got reflect.Value, prefix string) bool {
 			return false
 		}
 		return matchesStruct(w, got, prefix)
-	case string:
+	}
+	return matchesScalar(reflect.ValueOf(want), got)
+}
+
+// Compared by kind, so a defined type (internetdata.VerdictSpoofed, a named
+// int) is its underlying value.
+func matchesScalar(want, got reflect.Value) bool {
+	switch want.Kind() {
+	case reflect.String:
 		// Providers are lowercase slugs and countries uppercase codes on the
 		// wire, and a caller should not have to know which, so a string
 		// compares without case.
-		return got.Kind() == reflect.String && strings.EqualFold(w, got.String())
-	case bool:
-		return got.Kind() == reflect.Bool && got.Bool() == w
-	default:
-		if n, ok := asFloat(reflect.ValueOf(want)); ok {
-			m, ok := asFloat(got)
-			return ok && n == m
-		}
+		return got.Kind() == reflect.String && strings.EqualFold(want.String(), got.String())
+	case reflect.Bool:
+		return got.Kind() == reflect.Bool && got.Bool() == want.Bool()
+	}
+	n, ok := asFloat(want)
+	if !ok {
 		return false
 	}
+	m, ok := asFloat(got)
+	return ok && n == m
 }
 
 func matchesBound(bound Bound, got reflect.Value) bool {
