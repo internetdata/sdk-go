@@ -232,10 +232,12 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	if internetdata.IsBogon(ip) {
 		// Expected in local development. Anywhere else it means a proxy sits
-		// in front and its own address is what reached us.
+		// in front and its own address is what reached us. The zone is left
+		// out: any text may follow its %, a visitor's included.
+		address, _, _ := strings.Cut(ip, "%")
 		c.warnOnce("not-public", fmt.Sprintf("resolved the client address as %s, which is not a public "+
 			"address. If this application runs behind a proxy or load balancer, configure its "+
-			"trusted-proxy setting or pass an IPSelector that reads your edge's header.", ip))
+			"trusted-proxy setting or pass an IPSelector that reads your edge's header.", address))
 	}
 
 	lookupCtx, cancel := context.WithTimeout(ctx, c.timeout)

@@ -139,6 +139,29 @@ func TestCorpusTheBogonWarningIsOnceWhateverTheAddress(t *testing.T) {
 	}
 }
 
+// Any text may follow a zone's %, and a visitor can write the header it is in.
+func TestCorpusTheBogonWarningNamesTheAddressWithoutItsZone(t *testing.T) {
+	zoned := corpus(t).Middleware.BogonWarning.Zoned
+	if zoned.IP == "" || zoned.Names == "" {
+		t.Fatal("no zoned bogonWarning in the corpus")
+	}
+	var logged strings.Builder
+	var requests atomic.Int32
+	headerCore(t, &logged, &requests)(zoned.IP)
+	got := logged.String()
+	if !strings.Contains(got, "as "+zoned.Names+", which is not a public address") {
+		t.Errorf("warned %q, want the address named as %s", got, zoned.Names)
+	}
+	for _, part := range []string{"forged", "%", `\x1b`, "\x1b", "[2J"} {
+		if strings.Contains(got, part) {
+			t.Errorf("warned %q, which holds %q from the zone", got, part)
+		}
+	}
+	if requests.Load() != 0 {
+		t.Errorf("the origin got %d requests, want none for a bogon", requests.Load())
+	}
+}
+
 // Twenty thousand different private addresses are one warning.
 func TestTwentyThousandPrivateAddressesAreOneWarning(t *testing.T) {
 	var logged strings.Builder
