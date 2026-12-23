@@ -2,6 +2,23 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.5.2 - 2026-12-23
+
+### Fixes
+
+- Middleware: refuse a list holding a condition that constrains nothing ([`7efa95a`](https://github.com/internetdata/sdk-go/commit/7efa95a7f5c914ba8148d72c9bd5dc5d1445f41f))
+- Middleware: read a list of terms as any-of, refuse a term no answer can match ([`ef55dc1`](https://github.com/internetdata/sdk-go/commit/ef55dc1c86390478fd352b4435a1d8a410649f1c))
+- Middleware: allowBots remembers only a public address ([`a4e20a3`](https://github.com/internetdata/sdk-go/commit/a4e20a3b2e8162cff3244b2407adb413369c30bb))
+- Middleware: name a non-public client address without its zone ([`4e1d026`](https://github.com/internetdata/sdk-go/commit/4e1d026c8b9b975000f785ffafc600fa97063af2))
+- Middleware: warn of a non-public client address once, whatever the address ([`824627d`](https://github.com/internetdata/sdk-go/commit/824627d42523b9974ce8babb435fa7cc5915c048))
+- Lookup: refuse a non-address in the words every InternetData library uses ([`f017b52`](https://github.com/internetdata/sdk-go/commit/f017b52afd38720541ed2a11b4e6ef8d586838b9))
+- Cache: one entry for every spelling of an IPv6 address ([`c1656d5`](https://github.com/internetdata/sdk-go/commit/c1656d524a0b4abd5b66289bafbc81f391dd6a49))
+- Judge a zoned IPv6 address without its zone ([`b452e17`](https://github.com/internetdata/sdk-go/commit/b452e17e70d0715fd2f20c3d5e65c101a482bb16))
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`e515169`](https://github.com/internetdata/sdk-go/commit/e515169e2446091cbb45674cc0f847a662c5965b))
+- Middleware: AllowBots sends the User-Agent of 14 more named crawlers ([`ff9a0ed`](https://github.com/internetdata/sdk-go/commit/ff9a0ed431aa0f936b19110a5602efcbc358fc07))
+- Spec 2026.12.22: the 429 for spent keyless lookups, and how sure a confidence is ([`cf42d87`](https://github.com/internetdata/sdk-go/commit/cf42d87b2eb2c075f296ca489a489bb45f44ff48))
+- Middleware: AllowBots sends the User-Agent of Klaviyo's crawler ([`1713760`](https://github.com/internetdata/sdk-go/commit/1713760562bb8716082d17ab7a594e4baefd5ee2))
+
 ## 3.5.1 - 2026-12-21
 
 ### Fixes
