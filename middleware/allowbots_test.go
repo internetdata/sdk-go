@@ -352,6 +352,59 @@ func TestOneAddressIsLookedUpWithAtMostFourCrawlerAgents(t *testing.T) {
 	}
 }
 
+// A header selector can name one IPv6 address several ways, and a socket peer
+// cannot: each spelling must spend the one bound of four, not its own.
+func TestSpellingsOfOneIPv6AddressShareOneBoundOfFourAgents(t *testing.T) {
+	groups := corpus(t).IPv6Spellings
+	if len(groups) == 0 {
+		t.Fatal("no ipv6Spellings in the corpus")
+	}
+	for _, c := range groups {
+		t.Run(c.Carries, func(t *testing.T) {
+			origin := &verdictOrigin{anyVerdict: "verified", isBot: true, bot: map[string]any{"verified": true}}
+			core := peerCore(t, origin, botCondition, nil)
+			total := 0
+			for _, spelling := range c.IPs {
+				for range 5 {
+					total++
+					evaluate(t, core, spelling, crawlerAgent(total))
+				}
+			}
+			sent := 0
+			for _, agent := range origin.agents {
+				if agent != "" {
+					sent++
+				}
+			}
+			if sent != middleware.MaxAgentsPerAddress {
+				t.Errorf("%d agents from %d spellings of %s reached the origin, want %d, one bound for the address",
+					sent, len(c.IPs), c.Carries, middleware.MaxAgentsPerAddress)
+			}
+		})
+	}
+}
+
+// An IPv4-mapped spelling is the IPv4 address it carries, which the client
+// looks up and caches as that.
+func TestAnIPv4MappedSpellingSharesTheBoundOfTheAddressItCarries(t *testing.T) {
+	origin := &verdictOrigin{anyVerdict: "verified", isBot: true, bot: map[string]any{"verified": true}}
+	core := peerCore(t, origin, botCondition, nil)
+	for n, peer := range []string{crawlerPeer, "::ffff:" + crawlerPeer, crawlerPeer, "::FFFF:42F9:4201"} {
+		evaluate(t, core, peer, crawlerAgent(n*2+1))
+		evaluate(t, core, peer, crawlerAgent(n*2+2))
+	}
+	sent := 0
+	for _, agent := range origin.agents {
+		if agent != "" {
+			sent++
+		}
+	}
+	if sent != middleware.MaxAgentsPerAddress {
+		t.Errorf("%d agents from 4 spellings of %s reached the origin, want %d", sent, crawlerPeer,
+			middleware.MaxAgentsPerAddress)
+	}
+}
+
 func TestPastTheBoundAnAddressItsOperatorVouchesForStillPasses(t *testing.T) {
 	origin := &verdictOrigin{anyVerdict: "verified", isBot: true, bot: map[string]any{"verified": true}}
 	core := peerCore(t, origin, botCondition, nil)

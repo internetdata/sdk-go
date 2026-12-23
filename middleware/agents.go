@@ -2,12 +2,15 @@ package middleware
 
 import (
 	"crypto/sha256"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/golang-lru/v2/expirable"
+
+	internetdata "github.com/internetdata/sdk-go/v3"
 )
 
 // MaxAgentsPerAddress is the most crawler agents one address is looked up with
@@ -67,19 +70,24 @@ func newAgentLedger() *agentLedger {
 	return &agentLedger{seen: expirable.NewLRU[string, *addressAgents](agentsMax, nil, agentsTTL)}
 }
 
-// claim records agent against ip when it names a crawler and the address has
-// room, and says whether the lookup sends it. A known agent is sent again.
+// claim records agent against ip when it names a crawler, ip is a public
+// address and the address has room, and says whether the lookup sends it. A
+// known agent is sent again.
 func (l *agentLedger) claim(ip, agent string) agentClaim {
 	if agent == "" || !NamesCrawler(agent) {
+		return agentClaim{}
+	}
+	address, public := publicAddress(ip)
+	if !public {
 		return agentClaim{}
 	}
 	digest := sha256.Sum256([]byte(agent))
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	known, ok := l.seen.Get(ip)
+	known, ok := l.seen.Get(address)
 	if !ok {
 		known = &addressAgents{}
-		l.seen.Add(ip, known)
+		l.seen.Add(address, known)
 	}
 	if slices.Contains(known.digests, digest) {
 		return agentClaim{named: true, sent: agent}
@@ -90,4 +98,22 @@ func (l *agentLedger) claim(ip, agent string) agentClaim {
 	// Appended in place: Add again would restart the address's hour.
 	known.digests = append(known.digests, digest)
 	return agentClaim{named: true, sent: agent}
+}
+
+// publicAddress is the text an address is bounded under, the one the client
+// sends it as, and false for anything else. A bogon is answered without its
+// agent being sent, and a zoned address or other text is refused, so none of
+// them is worth remembering: a visitor who can write the header an address is
+// read from would mint a record per spelling, zone or header.
+func publicAddress(ip string) (string, bool) {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return "", false
+	}
+	// Unmap drops an IPv4-mapped address's zone, as the client does.
+	addr = addr.Unmap()
+	if addr.Zone() != "" || internetdata.IsBogon(addr.String()) {
+		return "", false
+	}
+	return addr.String(), true
 }
