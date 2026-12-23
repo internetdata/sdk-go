@@ -142,7 +142,9 @@ func New(opts ...Option) (*Client, error) {
 // else: it returns at once, and the answer is cached for the next.
 //
 // An IPv4-mapped address (::ffff:8.8.8.8) is the IPv4 address it carries:
-// judged, sent and cached as that, so the answer names 8.8.8.8. A zoned bogon
+// judged, sent and cached as that, so the answer names 8.8.8.8. Any other IPv6
+// address is sent and cached as its RFC 5952 text, so 2A00:1450:0:0:0:0:0:1 and
+// 2a00:1450::1 are one cache entry and one request. A zoned bogon
 // (fe80::1%eth0) is answered under the text as passed.
 //
 // Anything but an IP address is refused before sending, as a bad_request: the
@@ -332,7 +334,9 @@ func (c *Client) LookupDomain(
 //
 // UserAgents sends each address's agent, and UserAgent one for every address
 // UserAgents does not name. Each address's answer is cached and shared on the
-// address and its agent together, as Lookup's is.
+// address and its agent together, as Lookup's is. An address is sent and cached
+// as Lookup does, so one IPv6 address passed in several spellings is sent once
+// and answered under each spelling as passed.
 func (c *Client) LookupBatch(
 	ctx context.Context, ips []string, opts ...BatchOption,
 ) (map[string]BatchResult, error) {
@@ -351,9 +355,10 @@ func (c *Client) LookupBatch(
 	}
 	ctx = call.carry(ctx)
 
-	// An IPv4-mapped address is looked up as the IPv4 address it carries, with
-	// the agent named for the address as the caller passed it, once per pair,
-	// and its answer keyed as the caller passed it.
+	// An IPv4-mapped address is looked up as the IPv4 address it carries, and
+	// any other IPv6 address as its RFC 5952 text, with the agent named for
+	// the address as the caller passed it, once per pair, and its answer keyed
+	// as the caller passed it.
 	asked := dedupe(ips)
 	keys := make([]answerKey, len(asked))
 	for i, ip := range asked {

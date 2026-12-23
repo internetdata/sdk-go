@@ -58,14 +58,22 @@ func unmapped(ip string) string {
 	return addr.Unmap().String()
 }
 
-// canonical is the text an address is looked up, sent and cached as: the IPv4
-// address an IPv4-mapped one carries, and any other string as given. A zoned
-// bogon keeps the text as passed, an IPv4-mapped one included.
+// canonical is the text an address is looked up, sent and cached as, so that
+// every spelling of one address is one cache entry and one request: the IPv4
+// address an IPv4-mapped one carries, any other IPv6 address in RFC 5952 text
+// (lowercase, no leading zeros, the first longest run of zero groups as ::), and
+// any other string as given. A bogon keeps the text it is answered with, and a
+// zoned one the text as passed, an IPv4-mapped one included.
 func canonical(ip string) string {
 	if unzoned(ip) != ip && IsBogon(ip) {
 		return ip
 	}
-	return unmapped(ip)
+	ip = unmapped(ip)
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || !addr.Is6() || IsBogon(ip) {
+		return ip
+	}
+	return addr.String()
 }
 
 // The answer a bogon gets, the one the API gives a bogon on a paid plan: every

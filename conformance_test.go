@@ -982,6 +982,11 @@ type corpusData struct {
 		Expect  bool   `json:"expect"`
 		Why     string `json:"why"`
 	} `json:"ipv4Mapped"`
+	IPv6Spellings []struct {
+		Carries string   `json:"carries"`
+		IPs     []string `json:"ips"`
+		Why     string   `json:"why"`
+	} `json:"ipv6Spellings"`
 	BogonResponse struct {
 		FlagsFalse   []string                   `json:"flagsFalse"`
 		EmptyObjects []string                   `json:"emptyObjects"`
