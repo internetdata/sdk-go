@@ -195,6 +195,8 @@ result.IsBogon   // true, this answer was computed rather than served
 result.IsTor     // false
 ```
 
+A zone names one of your own network interfaces, so a zoned IPv6 address (`fe80::1%eth0`) is judged without it, and a private one is answered under the text you passed.
+
 Because the answer is computed rather than served, it always carries every field, whatever plan you are on. Do not read your plan's shape off a private address.
 
 The check is available on the client, which is handy when your inputs are addresses anyway:

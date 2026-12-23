@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/netip"
 	"reflect"
+	"strings"
 	"sync"
 )
 
@@ -14,9 +15,10 @@ import (
 // The API answers each with every flag false and every key empty, so the
 // client answers them itself and they never cost a request. Client.IsBogon is
 // the same check, for code that already holds a client. An IPv4-mapped address
-// (::ffff:8.8.8.8) is judged as the IPv4 address it carries.
+// (::ffff:8.8.8.8) is judged as the IPv4 address it carries, and a zoned IPv6
+// address (fe80::1%eth0) as the address without its zone.
 func IsBogon(ip string) bool {
-	addr, err := netip.ParseAddr(ip)
+	addr, err := netip.ParseAddr(unzoned(ip))
 	if err != nil {
 		return false
 	}
@@ -33,6 +35,17 @@ func IsBogon(ip string) bool {
 	return false
 }
 
+// unzoned is ip without its IPv6 zone, which names a local interface and is no
+// part of the address: a range contains no zoned address. It cuts the text from
+// the first %, where a colon comes before it and something after.
+func unzoned(ip string) string {
+	address, zone, found := strings.Cut(ip, "%")
+	if !found || zone == "" || !strings.Contains(address, ":") {
+		return ip
+	}
+	return address
+}
+
 // unmapped is the IPv4 address an IPv4-mapped IPv6 address carries, dotted, and
 // any other string as given. A server listening on :: can see an IPv4 visitor
 // in the mapped form, which read whole is inside ::ffff:0:0/96 and so would be
@@ -43,6 +56,16 @@ func unmapped(ip string) string {
 		return ip
 	}
 	return addr.Unmap().String()
+}
+
+// canonical is the text an address is looked up, sent and cached as: the IPv4
+// address an IPv4-mapped one carries, and any other string as given. A zoned
+// bogon keeps the text as passed, an IPv4-mapped one included.
+func canonical(ip string) string {
+	if unzoned(ip) != ip && IsBogon(ip) {
+		return ip
+	}
+	return unmapped(ip)
 }
 
 // The answer a bogon gets, the one the API gives a bogon on a paid plan: every

@@ -142,7 +142,8 @@ func New(opts ...Option) (*Client, error) {
 // else: it returns at once, and the answer is cached for the next.
 //
 // An IPv4-mapped address (::ffff:8.8.8.8) is the IPv4 address it carries:
-// judged, sent and cached as that, so the answer names 8.8.8.8.
+// judged, sent and cached as that, so the answer names 8.8.8.8. A zoned bogon
+// (fe80::1%eth0) is answered under the text as passed.
 //
 // Anything but an IP address is refused before sending, as a bad_request: the
 // API answers an AS or a domain at the same path, in a shape this call cannot
@@ -163,7 +164,7 @@ func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*
 		return nil, &Error{Kind: KindBadRequest, Message: fmt.Sprintf(
 			"%q is not an IP address; look an AS up with LookupASN and a domain with LookupDomain", ip)}
 	}
-	ip = unmapped(ip)
+	ip = canonical(ip)
 	if IsBogon(ip) {
 		return bogonResult(ip), nil
 	}
@@ -356,7 +357,7 @@ func (c *Client) LookupBatch(
 	asked := dedupe(ips)
 	keys := make([]answerKey, len(asked))
 	for i, ip := range asked {
-		keys[i] = answerKey{ip: unmapped(ip), agent: call.agentFor(ip)}
+		keys[i] = answerKey{ip: canonical(ip), agent: call.agentFor(ip)}
 	}
 	parts := rounds(keys)
 	if len(parts) == 0 {
