@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -590,3 +591,66 @@ var _ interface {
 	DownloadFile(ctx context.Context, id string, format Format, path string) (int64, error)
 	DownloadBytes(ctx context.Context, id string, format Format) ([]byte, error)
 } = (*BuildDownloads)(nil)
+
+// A download link's query is a signature, so no failure prints it, nor keeps it
+// in an error an app can unwrap: through v3.5.2 a refused connection printed the
+// whole link, and so did a Location net/http could not parse.
+func TestAFailedDownloadNeverPrintsTheLink(t *testing.T) {
+	const signature = "secretsignature"
+	cases := map[string]string{
+		"refused":          "http://127.0.0.1:1/files/bogon_ip_v1.csv.gz?X-Amz-Signature=" + signature,
+		"unknown scheme":   "ftp://s3.example.test/files/x?X-Amz-Signature=" + signature,
+		"unparseable":      "http://[bad/files/x?X-Amz-Signature=" + signature,
+		"unparseable path": "http://127.0.0.1:1/%zz?X-Amz-Signature=" + signature,
+	}
+	for name, location := range cases {
+		t.Run(name, func(t *testing.T) {
+			stub := newStub(map[string]stubRoute{
+				pathDownload: {status: http.StatusFound, headers: map[string]string{"Location": location}},
+			})
+			client := newTestClient(t, stub, WithRetries(0))
+			// The transfer goes over a real client, which makes the errors an app sees.
+			client.Database.transfer = &http.Client{}
+
+			_, err := client.Database.DownloadBytes(t.Context(), "bogon_ip_v1", FormatCSVGZ)
+
+			var apiErr *Error
+			if !errors.As(err, &apiErr) || apiErr.Kind != KindNetwork {
+				t.Fatalf("error was %v, want a network *Error", err)
+			}
+			for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+				if shown := fmt.Sprintf("%v %+v", cause, cause); strings.Contains(shown, signature) {
+					t.Errorf("the link reached the error: %s", shown)
+				}
+			}
+		})
+	}
+}
+
+// Without the link the error still names the host, and still says why.
+func TestAFailedDownloadNamesTheHostAndKeepsItsCause(t *testing.T) {
+	stub := newStub(map[string]stubRoute{pathDownload: {
+		status:  http.StatusFound,
+		headers: map[string]string{"Location": "http://s3.example.test/files/x?X-Amz-Signature=secretsignature"},
+	}})
+	client := newTestClient(t, stub, WithRetries(0))
+	ctx, cancel := context.WithCancel(t.Context())
+	client.Database.transfer = &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		cancel()
+		return nil, context.Canceled
+	})}
+
+	_, err := client.Database.DownloadBytes(ctx, "bogon_ip_v1", FormatCSVGZ)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("error %v, want context.Canceled", err)
+	}
+	var failed *url.Error
+	if !errors.As(err, &failed) || failed.URL != "http://s3.example.test" {
+		t.Errorf("error %v, want a *url.Error naming the host alone", err)
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }

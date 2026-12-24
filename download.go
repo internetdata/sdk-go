@@ -2,11 +2,14 @@ package internetdata
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/internetdata/sdk-go/v3/internal/api"
 )
@@ -36,7 +39,7 @@ func (d *DatabaseAPI) downloadURL(
 	return withRetry(ctx, d.retries, func() (string, error) {
 		res, err := d.api.DownloadDatabaseV2(ctx, params)
 		if err != nil {
-			return "", errorFromTransport(err)
+			return "", errorFromTransport(withoutLink(err))
 		}
 		body, err := readBody(res)
 		if err != nil {
@@ -200,6 +203,26 @@ func grownCapacity(arrived int, declared int64) int64 {
 	return min(declared, int64(arrived)*growFactor)
 }
 
+// A download link's query is a signature, a credential while it lasts, and an
+// error's text ends up in logs. net/http puts the whole URL in the error it
+// returns, and quotes a Location header it cannot parse, so the error names the
+// host alone.
+func withoutLink(err error) error {
+	var failed *url.Error
+	if !errors.As(err, &failed) {
+		return err
+	}
+	host := ""
+	if parsed, parseErr := url.Parse(failed.URL); parseErr == nil && parsed.Host != "" {
+		host = parsed.Scheme + "://" + parsed.Host
+	}
+	cause := failed.Err
+	if strings.HasPrefix(cause.Error(), "failed to parse Location header") {
+		cause = errors.New("failed to parse the redirect's Location header")
+	}
+	return &url.Error{Op: failed.Op, URL: host, Err: cause}
+}
+
 // The 302 is followed as a SECOND, unauthenticated request rather than by
 // loosening the redirect guard: the presigned URL authorizes itself, so
 // forwarding the API key would hand a credential to a host with no business
@@ -208,19 +231,19 @@ func grownCapacity(arrived int, declared int64) int64 {
 func (d *DatabaseAPI) fetchFile(
 	ctx context.Context, id string, format Format, build string,
 ) (*http.Response, error) {
-	url, err := d.downloadURL(ctx, id, format, build)
+	link, err := d.downloadURL(ctx, id, format, build)
 	if err != nil {
 		return nil, err
 	}
 	return withRetry(ctx, d.retries, func() (*http.Response, error) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 		if err != nil {
-			return nil, errorFromTransport(err)
+			return nil, errorFromTransport(withoutLink(err))
 		}
 		req.Header.Set("User-Agent", userAgent())
 		res, err := d.transfer.Do(req)
 		if err != nil {
-			return nil, errorFromTransport(err)
+			return nil, errorFromTransport(withoutLink(err))
 		}
 		if res.StatusCode != http.StatusOK {
 			// Left unread: the status is what separates a lapsed link from a
