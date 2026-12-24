@@ -3,6 +3,7 @@ package internetdata
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"sync"
@@ -430,4 +431,66 @@ func TestARequestUnderWayWhenItsCallerLeavesIsStillCached(t *testing.T) {
 	if n := stub.count(); n != 1 {
 		t.Errorf("sent %d requests, want the one the first caller left running", n)
 	}
+}
+
+// A batch given up while its first chunk waits out a Retry-After sends none of
+// the chunks still queued behind it: each would only be throttled, or spend
+// quota, for answers no caller awaits.
+func TestAGivenUpBatchSendsNoneOfItsQueuedChunks(t *testing.T) {
+	ips := publicAddresses(3 * batchMax)
+	th := &throttle{stubTransport: newStub(okRoutes(ips...)), left: 1 << 30, retryAfter: longestRetryAfter}
+	client := newThrottledClient(t, th)
+
+	short, cancel := context.WithTimeout(t.Context(), stagger/2)
+	defer cancel()
+	if _, err := client.LookupBatch(short, ips, Concurrency(1)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("the batch returned %v, want its own deadline", err)
+	}
+	time.Sleep(stagger)
+
+	if n := th.count(); n != 1 {
+		t.Errorf("sent %d requests, want the first chunk alone", n)
+	}
+}
+
+// A chunk still queued holds nothing once nobody awaits it, so the next caller
+// for one of its addresses sends its own request rather than waiting behind the
+// chunk ahead of it.
+func TestALookupDoesNotJoinAQueuedChunkNobodyAwaits(t *testing.T) {
+	ips := publicAddresses(batchMax + 1)
+	queued := ips[batchMax]
+	th := &throttle{stubTransport: newStub(okRoutes(ips...)), left: 1, retryAfter: longestRetryAfter}
+	client := newThrottledClient(t, th)
+
+	// A second caller keeps the first chunk waiting.
+	keep, release := context.WithCancel(t.Context())
+	defer release()
+	short, cancel := context.WithTimeout(t.Context(), stagger)
+	defer cancel()
+	kept := make(chan struct{})
+	go func() {
+		defer close(kept)
+		time.Sleep(stagger / 4)
+		_, _ = client.Lookup(keep, ips[0])
+	}()
+	if _, err := client.LookupBatch(short, ips, Concurrency(1)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("the batch returned %v, want its own deadline", err)
+	}
+
+	ctx, cancelLookup := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancelLookup()
+	result, err := client.Lookup(ctx, queued)
+	if err != nil || result.IP != queued {
+		t.Errorf("Lookup of a queued address: %v %v", result, err)
+	}
+	release()
+	<-kept
+}
+
+func publicAddresses(n int) []string {
+	ips := make([]string, n)
+	for i := range ips {
+		ips[i] = fmt.Sprintf("45.%d.%d.1", 80+i>>8, i&0xff)
+	}
+	return ips
 }

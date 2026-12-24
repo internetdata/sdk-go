@@ -27,7 +27,7 @@ const (
 const failureLogEvery = time.Minute
 
 // maxAgentBytes is the most of a User-Agent the API reads. A lookup carries it in
-// its URL, so a longer one makes the URL too long and the lookup fails.
+// its URL, so a very long one makes the URL too long and the lookup fails.
 const maxAgentBytes = 1024
 
 // RequestView is enough of an incoming request for a selector to work with,

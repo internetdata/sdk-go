@@ -22,6 +22,7 @@ type flights struct {
 // flight is one address's request. Every caller awaiting it reads the answer
 // once done is closed.
 type flight struct {
+	key    answerKey
 	done   chan struct{}
 	result *Result
 	err    error
@@ -64,7 +65,7 @@ func (f *flights) board(keys []answerKey) (led, joined map[answerKey]*flight) {
 			joined[key] = fl
 			continue
 		}
-		fl := &flight{done: make(chan struct{}), waiters: 1}
+		fl := &flight{key: key, done: make(chan struct{}), waiters: 1}
 		f.m[key] = fl
 		led[key] = fl
 	}
@@ -78,27 +79,33 @@ func (fl *flight) join() {
 	}
 }
 
-// send makes one request of the led flights for keys, and answers the context
-// to run it under: ctx with a sender whose backoff waits can be given up on.
-// The caller cancels it, whatever the outcome, once the request has landed.
+// send makes one request of the led flights for keys, and answers the keys it
+// still carries, those somebody awaits, with the context to run it under: ctx
+// with a sender whose backoff waits can be given up on. The caller cancels it,
+// whatever the outcome, once the request has landed.
 func (f *flights) send(
 	ctx context.Context, led map[answerKey]*flight, keys []answerKey,
-) (context.Context, context.CancelFunc) {
+) (context.Context, context.CancelFunc, []answerKey) {
 	ctx, cancel := context.WithCancel(ctx)
-	s := &sender{board: f, keys: keys, flights: make([]*flight, len(keys)), cancel: cancel}
+	s := &sender{board: f, cancel: cancel}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for i, key := range keys {
+	for _, key := range keys {
 		fl := led[key]
+		if fl.waiters == 0 {
+			continue
+		}
 		fl.sender = s
-		s.flights[i] = fl
+		s.keys = append(s.keys, key)
+		s.flights = append(s.flights, fl)
 		s.waiting += fl.waiters
 	}
-	return context.WithValue(ctx, senderKey{}, s), cancel
+	return context.WithValue(ctx, senderKey{}, s), cancel, s.keys
 }
 
-// leave takes a caller that gave up off the flights it awaited, and a sender
-// left with nobody awaiting it stops waiting.
+// leave takes a caller that gave up off the flights it awaited, all at once, and
+// a sender left with nobody awaiting it stops waiting. A flight not sent yet
+// that nobody awaits leaves the board, so the next caller leads its own.
 func (f *flights) leave(awaited ...*flight) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -107,6 +114,8 @@ func (f *flights) leave(awaited ...*flight) {
 		if s := fl.sender; s != nil {
 			s.waiting--
 			s.giveUpIfIdle()
+		} else if fl.waiters == 0 && f.m[fl.key] == fl {
+			delete(f.m, fl.key)
 		}
 	}
 }

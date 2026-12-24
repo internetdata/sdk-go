@@ -141,7 +141,8 @@ func New(opts ...Option) (*Client, error) {
 // detached from any one caller's context, so a caller giving up fails nobody
 // else: it returns at once, and the answer is cached for the next. A request
 // waiting out a Retry-After or a backoff is given up once no caller awaits it,
-// so the next call for the address sends its own.
+// and a batch's chunk not sent yet leaves out the addresses nobody awaits, so
+// the next call for one sends its own.
 //
 // An IPv4-mapped address (::ffff:8.8.8.8) is the IPv4 address it carries:
 // judged, sent and cached as that, so the answer names 8.8.8.8. Any other IPv6
@@ -187,7 +188,7 @@ func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*
 	led, joined := c.flights.board([]answerKey{key})
 	fl, leads := led[key]
 	if leads {
-		flyCtx, done := c.flights.send(context.WithoutCancel(ctx), led, []answerKey{key})
+		flyCtx, done, _ := c.flights.send(context.WithoutCancel(ctx), led, []answerKey{key})
 		go func() {
 			defer done()
 			c.fly(flyCtx, key, fl, call.retries)
@@ -482,7 +483,8 @@ func (c *Client) lookupBatch(
 // each joins the request in flight for it, or this batch leads one. The chunks
 // run detached from ctx, as a Lookup's request does, so a batch given up part
 // way fails no Lookup that joined it; ctx ends only this call's wait, and an
-// address still unanswered then carries that error.
+// address still unanswered then carries that error. A chunk not sent by then
+// carries only the addresses somebody else still awaits.
 func (c *Client) shareBatch(
 	ctx context.Context, call callConfig, pending []answerKey, results map[answerKey]BatchResult,
 ) {
@@ -507,9 +509,12 @@ func (c *Client) shareBatch(
 		group.SetLimit(call.concurrency)
 		for _, addrs := range chunk(send, batchMax) {
 			group.Go(func() error {
-				sendCtx, done := c.flights.send(detached, led, addrs)
+				sendCtx, done, awaited := c.flights.send(detached, led, addrs)
 				defer done()
-				for key, answer := range c.lookupChunk(sendCtx, addrs, call.retries) {
+				if len(awaited) == 0 {
+					return nil
+				}
+				for key, answer := range c.lookupChunk(sendCtx, awaited, call.retries) {
 					c.flights.land(key, led[key], answer.Result, answer.Err)
 				}
 				return nil
@@ -518,6 +523,8 @@ func (c *Client) shareBatch(
 		_ = group.Wait()
 	}()
 
+	// Left together, so no queued chunk is sent between one address and the next.
+	var gaveUp []*flight
 	for _, key := range pending {
 		fl, ok := led[key]
 		if !ok {
@@ -528,10 +535,11 @@ func (c *Client) shareBatch(
 			result, err := fl.answer()
 			results[key] = BatchResult{Result: result, Err: err}
 		case <-ctx.Done():
-			c.flights.leave(fl)
+			gaveUp = append(gaveUp, fl)
 			results[key] = BatchResult{Err: errorFromTransport(ctx.Err())}
 		}
 	}
+	c.flights.leave(gaveUp...)
 }
 
 // lookupChunk sends one POST /batch and maps its answer back onto the
@@ -805,7 +813,8 @@ func Timeout(d time.Duration) LookupOption {
 // this call. On a paid plan that includes it, the answer then carries UserAgent:
 // the agent it names, and whether this address bears that out. The basics never
 // carry one. An empty agent is none; a long one is sent whole, and the API reads
-// its first 1024 characters.
+// its first 1024 characters. It travels in the URL, so cut one a visitor wrote
+// to that length yourself: a very long one fails the call.
 //
 // On a batch it is every address's agent, except one UserAgents names.
 // LookupASN, LookupDomain and MyEntitlement refuse one with a bad_request *Error.
