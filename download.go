@@ -39,7 +39,7 @@ func (d *DatabaseAPI) downloadURL(
 	return withRetry(ctx, d.retries, func() (string, error) {
 		res, err := d.api.DownloadDatabaseV2(ctx, params)
 		if err != nil {
-			return "", errorFromTransport(withoutLink(err))
+			return "", errorFromTransport(withoutLink(err, ""))
 		}
 		body, err := readBody(res)
 		if err != nil {
@@ -206,8 +206,8 @@ func grownCapacity(arrived int, declared int64) int64 {
 // A download link's query is a signature, a credential while it lasts, and an
 // error's text ends up in logs. net/http puts the whole URL in the error it
 // returns, and quotes a Location header it cannot parse, so the error names the
-// host alone.
-func withoutLink(err error) error {
+// host alone. A transport of the app's own may quote the link too.
+func withoutLink(err error, link string) error {
 	var failed *url.Error
 	if !errors.As(err, &failed) {
 		return err
@@ -217,10 +217,33 @@ func withoutLink(err error) error {
 		host = parsed.Scheme + "://" + parsed.Host
 	}
 	cause := failed.Err
-	if strings.HasPrefix(cause.Error(), "failed to parse Location header") {
+	switch text := cause.Error(); {
+	case strings.HasPrefix(text, "failed to parse Location header"):
 		cause = errors.New("failed to parse the redirect's Location header")
+	case quotesQuery(text, link), quotesQuery(text, failed.URL):
+		cause = hiddenCause{cause}
 	}
 	return &url.Error{Op: failed.Op, URL: host, Err: cause}
+}
+
+func quotesQuery(text, link string) bool {
+	_, query, _ := strings.Cut(link, "?")
+	return query != "" && strings.Contains(text, query)
+}
+
+// hiddenCause keeps what a cause is, for errors.Is and a timeout check, and none
+// of what it says.
+type hiddenCause struct{ cause error }
+
+func (h hiddenCause) Error() string {
+	return "the transport failed, and its error is left out since it held the download link"
+}
+
+func (h hiddenCause) Is(target error) bool { return errors.Is(h.cause, target) }
+
+func (h hiddenCause) Timeout() bool {
+	var timed interface{ Timeout() bool }
+	return errors.As(h.cause, &timed) && timed.Timeout()
 }
 
 // The 302 is followed as a SECOND, unauthenticated request rather than by
@@ -238,12 +261,12 @@ func (d *DatabaseAPI) fetchFile(
 	return withRetry(ctx, d.retries, func() (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 		if err != nil {
-			return nil, errorFromTransport(withoutLink(err))
+			return nil, errorFromTransport(withoutLink(err, link))
 		}
 		req.Header.Set("User-Agent", userAgent())
 		res, err := d.transfer.Do(req)
 		if err != nil {
-			return nil, errorFromTransport(withoutLink(err))
+			return nil, errorFromTransport(withoutLink(err, link))
 		}
 		if res.StatusCode != http.StatusOK {
 			// Left unread: the status is what separates a lapsed link from a

@@ -627,6 +627,36 @@ func TestAFailedDownloadNeverPrintsTheLink(t *testing.T) {
 	}
 }
 
+// A transport of the app's own, a retrying client's say, may put the link in the
+// error it returns. That one is not printed either, and errors.Is still answers.
+func TestATransportsOwnErrorNeverPrintsTheLink(t *testing.T) {
+	const location = "http://s3.example.test/files/x?X-Amz-Signature=secretsignature"
+	stub := newStub(map[string]stubRoute{
+		pathDownload: {status: http.StatusFound, headers: map[string]string{"Location": location}},
+	})
+	client := newTestClient(t, stub, WithRetries(0))
+	client.Database.transfer = &http.Client{Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("GET %s giving up after 3 attempts: %w", req.URL, &url.Error{
+			Op: "Get", URL: req.URL.String(), Err: context.DeadlineExceeded,
+		})
+	})}
+
+	_, err := client.Database.DownloadBytes(t.Context(), "bogon_ip_v1", FormatCSVGZ)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error %v, want context.DeadlineExceeded", err)
+	}
+	var timeout interface{ Timeout() bool }
+	if !errors.As(err, &timeout) || !timeout.Timeout() {
+		t.Errorf("error %v, want one that reads as a timeout", err)
+	}
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		if shown := fmt.Sprintf("%v %+v", cause, cause); strings.Contains(shown, "secretsignature") {
+			t.Errorf("the link reached the error: %s", shown)
+		}
+	}
+}
+
 // Without the link the error still names the host, and still says why.
 func TestAFailedDownloadNamesTheHostAndKeepsItsCause(t *testing.T) {
 	stub := newStub(map[string]stubRoute{pathDownload: {
