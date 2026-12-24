@@ -209,8 +209,9 @@ func TestASpentQuotaIsAFailedLookupLoggedOncePerMinute(t *testing.T) {
 	}
 }
 
-// Only a quota_exceeded writes the line: a server error, a rate limit that asks for
-// a wait, a refused key and a bad request fail open the same and say nothing.
+// Only a quota_exceeded or a refused key writes at error level: a server error, a
+// rate limit that asks for a wait and a bad request fail open the same and write
+// nothing there.
 func TestAFailedLookupThatIsNotAQuotaLogsNothingAtErrorLevel(t *testing.T) {
 	for name, serve := range map[string]func(w http.ResponseWriter){
 		"a server error": func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
@@ -218,7 +219,6 @@ func TestAFailedLookupThatIsNotAQuotaLogsNothingAtErrorLevel(t *testing.T) {
 			w.Header().Set("Retry-After", "30")
 			w.WriteHeader(http.StatusTooManyRequests)
 		},
-		"a refused key": func(w http.ResponseWriter) { w.WriteHeader(http.StatusUnauthorized) },
 		"a bad request": func(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -243,7 +243,7 @@ func TestAFailedLookupThatIsNotAQuotaLogsNothingAtErrorLevel(t *testing.T) {
 				}
 			}
 			if got := log.errors(); len(got) != 0 {
-				t.Errorf("logged %q, want nothing: it is not a quota_exceeded", got)
+				t.Errorf("logged %q, want nothing: it is neither a spent quota nor a refused key", got)
 			}
 		})
 	}

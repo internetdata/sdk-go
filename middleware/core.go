@@ -20,10 +20,10 @@ const (
 	DefaultRetries = 0
 )
 
-// cappedLogEvery is how often a middleware says its lookups are capped, a capped
-// answer and a spent quota's 429 alike: once a minute, however many requests fail
-// open meanwhile.
-const cappedLogEvery = time.Minute
+// failureLogEvery is how often a middleware says a kind of failed lookup: once a
+// minute, however many requests fail meanwhile. A spent quota, a refused key and a
+// failure that passes by itself each keep a clock of their own.
+const failureLogEvery = time.Minute
 
 // RequestView is enough of an incoming request for a selector to work with,
 // whatever framework it came from. An adapter supplies one of these per request.
@@ -98,8 +98,10 @@ type Options[Req any] struct {
 	OnMissingField MissingFieldAction
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
-	// Logger receives the warnings, and the error a quota_exceeded failure logs
-	// (a spent quota, or a capped answer). Defaults to slog.Default().
+	// Logger receives the warnings, and the errors a failed lookup logs: a spent
+	// quota or a capped answer, and a refused API key. Any other failure that
+	// passes by itself is a warning. Each is logged at most once a minute.
+	// Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header with its lookup
 	// when it names a crawler, and never refuses a request whose answer's
@@ -128,7 +130,8 @@ type Core[Req any] struct {
 	agents         *agentLedger
 	warned         warnedKinds
 	logger         *slog.Logger
-	cappedLog      *window
+	// The three clocks a failed lookup's lines run on.
+	cappedLog, refusedLog, failedLog *window
 }
 
 // New builds a Core, or refuses a condition that could never be what anyone
@@ -184,6 +187,13 @@ func New[Req any](options Options[Req], defaultIPSelector IPSelector[Req]) (*Cor
 	if options.AllowBots {
 		agents = newAgentLedger()
 	}
+	// An unset variable reads as no key at all, and lookups still work, on a
+	// quota too small to check a site's visitors, so it is said once.
+	if options.Client == nil && strings.TrimSpace(options.APIKey) == "" {
+		logger.Warn("no API key is set, so addresses are looked up on the small quota this server's " +
+			"own address has, with the basic fields alone. Pass APIKey, or a client of your own: " +
+			"https://app.internetdata.io")
+	}
 	return &Core[Req]{
 		client:         client,
 		selector:       selector,
@@ -195,7 +205,9 @@ func New[Req any](options Options[Req], defaultIPSelector IPSelector[Req]) (*Cor
 		skip:           options.Skip,
 		agents:         agents,
 		logger:         logger,
-		cappedLog:      &window{every: cappedLogEvery, now: time.Now},
+		cappedLog:      &window{every: failureLogEvery, now: time.Now},
+		refusedLog:     &window{every: failureLogEvery, now: time.Now},
+		failedLog:      &window{every: failureLogEvery, now: time.Now},
 	}, nil
 }
 
@@ -206,10 +218,12 @@ func (c *Core[Req]) Blocking() bool { return len(c.condition) > 0 }
 //
 // The error return is a MISCONFIGURATION - a condition naming a member the plan
 // does not serve, with OnMissingField set to error. A failed LOOKUP is not an
-// error here: it lands on Lookup.Err and the request is let through. A capped
-// answer (its cap_reached is true; none today) is a failed lookup: nothing is attached,
-// and the middleware logs at error level, naming quota_exceeded, at most once a
-// minute.
+// error here: it lands on Lookup.Err and the request is let through, or refused
+// under FailClosed. A capped answer (its cap_reached is true; none today) is a
+// failed lookup: nothing is attached. A failed lookup is logged by its kind, each
+// line at most once a minute: at error level a spent quota or capped answer
+// (quota_exceeded) and a refused key (unauthorized, forbidden), and as a warning
+// a failure that passes by itself (network, server_error, rate_limited).
 func (c *Core[Req]) Evaluate(ctx context.Context, request Req) (*Lookup, error) {
 	return c.EvaluateAgent(ctx, request, "")
 }
@@ -252,7 +266,11 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	result, err := c.client.Lookup(lookupCtx, ip, options...)
 	if err != nil {
-		c.logCapped(err)
+		// A visitor who went away canceled their own lookup: nothing of ours
+		// failed, and a visitor can do that at will.
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			c.logFailure(err)
+		}
 		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed}, nil
 	}
 	if len(c.condition) > 0 {
@@ -279,13 +297,35 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}, nil
 }
 
-// logCapped is the one loud signal a site that fails open gets that its lookups
-// are capped, so it says so at error level, once a window. A spent quota's 429 and
-// a capped answer share the window; any other failure logs nothing here.
-func (c *Core[Req]) logCapped(err error) {
+// logFailure is the only signal a site that fails open gets that its requests are
+// not being checked. It names the kind of failure alone, never the error's text,
+// the address or anything of the request. A bad_request is said nowhere, since a
+// visitor can cause one.
+func (c *Core[Req]) logFailure(err error) {
 	var apiErr *internetdata.Error
-	if errors.As(err, &apiErr) && apiErr.Kind == internetdata.KindQuotaExceeded && c.cappedLog.open() {
-		c.logger.Error("lookup failed: " + err.Error())
+	if !errors.As(err, &apiErr) {
+		return
+	}
+	outcome := "let through"
+	if c.failClosed {
+		outcome = "refused"
+	}
+	switch apiErr.Kind {
+	case internetdata.KindQuotaExceeded:
+		if c.cappedLog.open() {
+			c.logger.Error("lookup failed: " + err.Error())
+		}
+	case internetdata.KindUnauthorized, internetdata.KindForbidden:
+		if c.refusedLog.open() {
+			c.logger.Error(fmt.Sprintf("a lookup raised %s: the API refused this API key, so requests are "+
+				"not being checked. This one was %s, with nothing attached. Set a key that works (logged at "+
+				"most once a minute).", apiErr.Kind, outcome))
+		}
+	case internetdata.KindNetwork, internetdata.KindServerError, internetdata.KindRateLimited:
+		if c.failedLog.open() {
+			c.logger.Warn(fmt.Sprintf("a lookup raised %s, so this request was %s without being checked "+
+				"(logged at most once a minute).", apiErr.Kind, outcome))
+		}
 	}
 }
 

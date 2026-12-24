@@ -487,6 +487,7 @@ func TestEachMissingMemberIsNamedOnce(t *testing.T) {
 	t.Cleanup(origin.Close)
 	var logged []string
 	core, err := middleware.New(middleware.Options[string]{
+		APIKey:  "key",
 		BaseURL: origin.URL,
 		BlockCondition: middleware.Conditions{
 			{"location": middleware.BlockCondition{"first": 1, "second": 2}},

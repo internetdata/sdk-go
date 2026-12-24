@@ -92,6 +92,7 @@ func headerCore(t *testing.T, logged *strings.Builder, requests *atomic.Int32) f
 		return middleware.RequestView{Header: header.Get, FrameworkIP: func() string { return "" }}
 	})
 	core, err := middleware.New(middleware.Options[http.Header]{
+		APIKey:         "key",
 		BaseURL:        serving(t, freeAnswer(t), requests).URL,
 		BlockCondition: middleware.Conditions{{"is_bot": true}},
 		Logger:         slog.New(slog.NewTextHandler(logged, nil)),

@@ -7,7 +7,7 @@ import (
 
 func TestAWindowLetsOneCallThroughPerMinute(t *testing.T) {
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
-	gate := &window{every: cappedLogEvery, now: func() time.Time { return now }}
+	gate := &window{every: failureLogEvery, now: func() time.Time { return now }}
 	steps := []struct {
 		after time.Duration
 		open  bool
