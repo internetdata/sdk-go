@@ -430,6 +430,8 @@ func TestARetryAfterIsDigitsOrAnHTTPDate(t *testing.T) {
 		"+1": KindQuotaExceeded, "0x10": KindQuotaExceeded, "1_0": KindQuotaExceeded, "1e3": KindQuotaExceeded,
 		"1.5": KindQuotaExceeded, "-1": KindQuotaExceeded, "x": KindQuotaExceeded, "tomorrow": KindQuotaExceeded,
 		"120": KindRateLimited, at.Format(http.TimeFormat): KindRateLimited,
+		"0": KindRateLimited, "Thu, 01 Jan 2026 00:00:00 GMT": KindRateLimited,
+		"99999999999999999999":                      KindRateLimited,
 		at.Format("Monday, 02-Jan-06 15:04:05 GMT"): KindRateLimited, at.Format(time.ANSIC): KindRateLimited,
 		// Through v2.8.2 RFC 850's form was read in any zone.
 		at.Format("Monday, 02-Jan-06 15:04:05 PST"):  KindQuotaExceeded,
@@ -442,6 +444,38 @@ func TestARetryAfterIsDigitsOrAnHTTPDate(t *testing.T) {
 		if got.Kind != want {
 			t.Errorf("Retry-After %q read as %s, want %s", value, got.Kind, want)
 		}
+	}
+}
+
+// A Retry-After of 0, or a date already past, asks for no particular wait and
+// is still a throttle, retried on the client's own backoff. Through v3.5.2 it
+// read as a spent quota, never retried.
+func TestARetryAfterOfNoTimeIsARateLimitRetriedOnTheBackoff(t *testing.T) {
+	for _, header := range []string{"0", "Thu, 01 Jan 2026 00:00:00 GMT"} {
+		t.Run(header, func(t *testing.T) {
+			stub := newStub(map[string]stubRoute{
+				pathList: {
+					status:  http.StatusTooManyRequests,
+					body:    map[string]string{"rc": "RATE_LIMITED"},
+					headers: map[string]string{"Retry-After": header},
+				},
+			})
+			client := newTestClient(t, stub, WithRetries(1))
+
+			start := time.Now()
+			_, err := client.Database.List(t.Context())
+
+			var apiErr *Error
+			if !errors.As(err, &apiErr) || apiErr.Kind != KindRateLimited || !apiErr.Retryable() {
+				t.Fatalf("error was %v, want a retryable rate_limited *Error", err)
+			}
+			if n := stub.count(); n != 2 {
+				t.Errorf("sent %d request(s), want the first and one retry", n)
+			}
+			if waited := time.Since(start); waited < retryBaseDelay {
+				t.Errorf("retried after %s, want the backoff of %s", waited, retryBaseDelay)
+			}
+		})
 	}
 }
 

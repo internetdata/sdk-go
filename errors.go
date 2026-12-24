@@ -43,7 +43,8 @@ type Error struct {
 	// StatusCode is the HTTP status, or 0 when no response was received.
 	StatusCode int
 	// RetryAfter is how long the server asked us to wait. Zero when it did not
-	// ask, which on a 429 means a quota is spent rather than throttled.
+	// ask, or asked for no time at all. On a 429 the Kind tells a spent quota,
+	// which sends no Retry-After, from a rate limit.
 	RetryAfter time.Duration
 
 	cause error
@@ -133,13 +134,13 @@ func errorFromResponse(status int, header http.Header, body []byte) *Error {
 	if message == "" {
 		message = fmt.Sprintf("request failed with status %d", status)
 	}
-	retryAfter := parseRetryAfter(header.Get("Retry-After"))
+	retryAfter, asked := parseRetryAfter(header.Get("Retry-After"))
 
 	switch status {
 	case http.StatusTooManyRequests:
 		// Present means transient, absent means a quota is spent. Nothing
 		// else in the response separates the two.
-		if retryAfter <= 0 {
+		if !asked {
 			return &Error{Kind: KindQuotaExceeded, Message: message, StatusCode: status}
 		}
 		return &Error{
@@ -203,34 +204,34 @@ func messageOf(body []byte) string {
 	return envelope.Rc
 }
 
-func parseRetryAfter(value string) time.Duration {
+// The wait a Retry-After asks for, and whether it holds one at all: 0, or a
+// date already past, asks for no wait and is still a throttle.
+func parseRetryAfter(value string) (time.Duration, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return 0
+		return 0, false
 	}
 	// Seconds are digits alone: ParseInt would also take a sign, and read +1
 	// as a second.
 	if strings.Trim(value, "0123456789") == "" {
-		seconds, err := strconv.ParseInt(value, 10, 64)
-		if err != nil {
-			return 0
-		}
 		// Saturated rather than wrapped: 2^63 - 1 seconds multiplied out
-		// wrapped to -1s, a spent quota, and 18446744074 to 290ms.
-		if seconds > math.MaxInt64/int64(time.Second) {
-			return math.MaxInt64
+		// wrapped to -1s, and 18446744074 to 290ms. Digits past an int64 fail
+		// to parse, and ask for as long.
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || seconds > math.MaxInt64/int64(time.Second) {
+			return math.MaxInt64, true
 		}
-		return time.Duration(seconds) * time.Second
+		return time.Duration(seconds) * time.Second, true
 	}
 	// The header also permits an HTTP date, in GMT. http.ParseTime reads RFC
 	// 850's form with any zone, so through v2.8.2 a date in PST was waited out
 	// as if it were GMT.
 	for _, layout := range httpDateLayouts {
 		if when, err := time.Parse(layout, value); err == nil {
-			return max(0, time.Until(when))
+			return max(0, time.Until(when)), true
 		}
 	}
-	return 0
+	return 0, false
 }
 
 // RFC 9110's three HTTP date forms, each in GMT: the IMF-fixdate, RFC 850's
