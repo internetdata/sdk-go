@@ -2,6 +2,23 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.6.0 - 2026-12-24
+
+### Features
+
+- Middleware: log a failed lookup and a missing API key ([`3b05bfd`](https://github.com/internetdata/sdk-go/commit/3b05bfddba3d07d4017e8ed5ab94bd5261a6da72))
+
+### Fixes
+
+- Keep a link a transport quotes out of the error too ([`ce3c03a`](https://github.com/internetdata/sdk-go/commit/ce3c03a609a366066b03c2a515f0e8553099f7a4))
+- Send no queued chunk for addresses nobody awaits ([`bced4a3`](https://github.com/internetdata/sdk-go/commit/bced4a36405c826066668e561795a6d4752f3a80))
+- Keep a download link out of a failed download's error ([`61df2fb`](https://github.com/internetdata/sdk-go/commit/61df2fb8c5e230939c97cd6b7c702df818906b69))
+- Read a Retry-After of 0, or a date already past, as a rate limit ([`5e7b77b`](https://github.com/internetdata/sdk-go/commit/5e7b77b6488c3fad2159839f4145a17c744e0b4c))
+- DownloadBytes holds a file of a known size once ([`87094b2`](https://github.com/internetdata/sdk-go/commit/87094b2a8c9184cfc003749155ed9c2da102ebe2))
+- Give up a shared request waiting out a Retry-After once no caller awaits it ([`c2025dd`](https://github.com/internetdata/sdk-go/commit/c2025dd362fb64778c686b0e0eb0559fcedeba0f))
+- Middleware: send at most the first 1,024 bytes of a long User-Agent ([`2f0ea57`](https://github.com/internetdata/sdk-go/commit/2f0ea5753cdd33a3496036ba8143238f046accc6))
+- Middleware: AllowBots sends the User-Agent of 8 more named crawlers ([`0f15269`](https://github.com/internetdata/sdk-go/commit/0f1526920507ac1c5a526c15947aca8550444403))
+
 ## 3.5.2 - 2026-12-23
 
 ### Fixes
