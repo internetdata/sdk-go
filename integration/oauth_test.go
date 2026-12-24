@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	// The only client the server registers, already public in the CLI's source.
+	// A client the server registers, already public in the CLI's source.
 	oauthClientID  = "internetdata-cli"
 	stagingConsole = "https://app-staging.internetdata.io"
 )

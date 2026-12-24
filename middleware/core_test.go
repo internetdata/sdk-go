@@ -301,7 +301,7 @@ func TestAnAsnTypeTheAnswerDoesNotCarryIsReportedByItsPath(t *testing.T) {
 	}
 }
 
-// The company and the abuse contact are a free key's full answers' or a paid
+// The company and the abuse contact are a paid
 // plan's, so the basics carry neither, and a term inside either is reported by
 // the object's name, never matches, and never panics, the attached Company and
 // Abuse being nil. A term on the empty value ("" or the empty any-of) is the one

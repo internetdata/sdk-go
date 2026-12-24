@@ -33,7 +33,8 @@ const (
 	format     = internetdata.FormatCSVGZ
 	// 8 MiB against a database of a few hundred bytes. Four orders of magnitude
 	// of headroom, so tripping it means the suite is pointed somewhere
-	// unintended, which is exactly when a transfer must not go ahead. The
+	// unintended or the database has outgrown CI, which is exactly when a
+	// transfer must not go ahead. The
 	// published catalog reaches 5.34 GiB, and this is the only thing standing
 	// between a typo and pulling one of those.
 	ceiling = 8 << 20
