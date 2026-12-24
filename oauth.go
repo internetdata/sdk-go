@@ -25,9 +25,11 @@ import (
 // paste it, or through a browser redirect with the authorization code flow.
 // Reached through Client.Oauth.
 //
-// Every call takes a client ID, which is issued on request from
-// support@internetdata.io. None of these requests carries the client's API
-// key, and none needs one.
+// Every call takes a client ID. Only a client InternetData registered, such as
+// its CLI, can use the device flow. Any other app uses the authorization code
+// flow, and its client ID is the https URL of a client metadata document it
+// serves, or the ID that registering returns. None of these requests carries the
+// client's API key, and none needs one.
 type OauthAPI struct {
 	// A second generated client, built without the API key's request editor.
 	api     *api.ClientWithResponses
