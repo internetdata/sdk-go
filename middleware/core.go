@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	internetdata "github.com/internetdata/sdk-go/v3"
 )
@@ -24,6 +25,10 @@ const (
 // minute, however many requests fail meanwhile. A spent quota, a refused key and a
 // failure that passes by itself each keep a clock of their own.
 const failureLogEvery = time.Minute
+
+// maxAgentBytes is the most of a User-Agent the API reads. A lookup carries it in
+// its URL, so a longer one makes the URL too long and the lookup fails.
+const maxAgentBytes = 1024
 
 // RequestView is enough of an incoming request for a selector to work with,
 // whatever framework it came from. An adapter supplies one of these per request.
@@ -103,8 +108,8 @@ type Options[Req any] struct {
 	// passes by itself is a warning. Each is logged at most once a minute.
 	// Defaults to slog.Default().
 	Logger *slog.Logger
-	// AllowBots sends the request's own User-Agent header with its lookup
-	// when it names a crawler, and never refuses a request whose answer's
+	// AllowBots sends the request's own User-Agent header, its first 1,024
+	// bytes, with its lookup when it names a crawler, and never refuses a request whose answer's
 	// UserAgent verdict is verified, whatever BlockCondition matches; the
 	// answer is still attached. Any other agent, or none, is not sent, since
 	// its verdict could only be not_bot. One address is looked up with at most
@@ -259,7 +264,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	options := []internetdata.LookupOption{internetdata.Retries(c.retries)}
 	var claim agentClaim
 	if c.agents != nil {
-		claim = c.agents.claim(ip, strings.TrimSpace(userAgent))
+		claim = c.agents.claim(ip, cutAgent(strings.TrimSpace(userAgent)))
 	}
 	if claim.sent != "" {
 		options = append(options, internetdata.UserAgent(claim.sent))
@@ -327,6 +332,19 @@ func (c *Core[Req]) logFailure(err error) {
 				"(logged at most once a minute).", apiErr.Kind, outcome))
 		}
 	}
+}
+
+// cutAgent is the agent's first maxAgentBytes bytes, cut between two characters.
+// A header holding no UTF-8 is cut within a character's width of the bound.
+func cutAgent(agent string) string {
+	if len(agent) <= maxAgentBytes {
+		return agent
+	}
+	end := maxAgentBytes
+	for end > maxAgentBytes-utf8.UTFMax && !utf8.RuneStart(agent[end]) {
+		end--
+	}
+	return agent[:end]
 }
 
 func (c *Core[Req]) reportMissing(result *internetdata.Result, sentNoAgent bool) error {
