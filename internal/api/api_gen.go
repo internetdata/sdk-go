@@ -518,7 +518,7 @@ type BatchLookupRequest struct {
 	// Ips Addresses.
 	Ips *[]string `json:"ips,omitempty"`
 
-	// UserAgents Each address's `User-Agent`, keyed by the string it is sent as in `ips`. From the scale tier, that address's answer then carries `user_agent`, as a single lookup's does. Never kept.
+	// UserAgents Each address's `User-Agent`, keyed by the string it is sent as in `ips`. From the scale tier, that address's answer then carries `user_agent`, as a single lookup's does. Nothing sent with a lookup feeds our data.
 	UserAgents *map[string]string `json:"user_agents,omitempty"`
 }
 
@@ -2012,7 +2012,7 @@ type DatabaseMetadataV2Params struct {
 
 // LookupMyIPParams defines parameters for LookupMyIP.
 type LookupMyIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. From the scale tier, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. From the scale tier, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -2045,7 +2045,7 @@ type OauthAuthorizeParamsCodeChallengeMethod string
 
 // LookupIPParams defines parameters for LookupIP.
 type LookupIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. From the scale tier, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. From the scale tier, the answer then carries `user_agent`, the agent it names and whether this address bears that out. Nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
