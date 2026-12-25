@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -78,5 +79,64 @@ func TestAnAgentThatIsNoUTF8IsCutNearTheBound(t *testing.T) {
 	}
 	if len(sent) < 1020 || len(sent) > 1024 {
 		t.Errorf("sent %d bytes, want the first 1020 to 1024", len(sent))
+	}
+}
+
+// An answer to a lookup sent without the agent carries no verdict, as on a plan
+// that serves none, so the lookup says which it was.
+func TestAnAgentPastTheBoundIsSaidToBeWithheld(t *testing.T) {
+	core := peerCore(t, &verdictOrigin{anyVerdict: "verified"}, nil, &warnings{})
+	for i, want := range []bool{false, false, false, false, true, false} {
+		n := i + 1
+		if n == 6 {
+			n = 1
+		}
+		if got := evaluate(t, core, crawlerPeer, crawlerAgent(n)).AgentWithheld; got != want {
+			t.Errorf("request %d: AgentWithheld = %v, want %v", i+1, got, want)
+		}
+	}
+}
+
+func TestANameCutOffTheAgentIsSaidToBeWithheld(t *testing.T) {
+	origin := &verdictOrigin{anyVerdict: "verified"}
+	core := peerCore(t, origin, nil, &warnings{})
+	long := strings.Repeat("a", 1100)
+	for _, c := range []struct {
+		why, peer, agent string
+		want             bool
+	}{
+		{"the name after the cut", crawlerPeer, long + " Googlebot/2.1", true},
+		{"the name across the cut", crawlerPeer, long[:1020] + " Googlebot/2.1", true},
+		{"the name before the cut", crawlerPeer, "Googlebot/2.1 " + long, false},
+		{"a long browser agent", crawlerPeer, chrome + long, false},
+		{"no agent", crawlerPeer, "", false},
+		{"a private address", "10.0.0.7", long + " Googlebot/2.1", false},
+	} {
+		if got := evaluate(t, core, c.peer, c.agent).AgentWithheld; got != c.want {
+			t.Errorf("%s: AgentWithheld = %v, want %v", c.why, got, c.want)
+		}
+	}
+	if want := []bool{false, false, true, false, false}; !slices.Equal(origin.sent, want) {
+		t.Errorf("sent an agent on %v, want %v", origin.sent, want)
+	}
+}
+
+func TestAFailedLookupStillSaysItsAgentWasWithheld(t *testing.T) {
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(origin.Close)
+	core, err := middleware.New(middleware.Options[string]{
+		APIKey: "key", BaseURL: origin.URL, AllowBots: true, Logger: slog.New(&journal{}),
+	}, selectorOf(publicIP))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	lookup, err := core.EvaluateAgent(t.Context(), "request", strings.Repeat("a", 1100)+" Googlebot/2.1")
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+	if lookup.Err == nil || !lookup.AgentWithheld {
+		t.Errorf("Err = %v and AgentWithheld = %v, want an error and true", lookup.Err, lookup.AgentWithheld)
 	}
 }

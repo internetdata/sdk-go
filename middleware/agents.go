@@ -51,6 +51,9 @@ type agentClaim struct {
 	named bool
 	// sent is the agent the lookup carries, empty past the address's bound.
 	sent string
+	// withheld is whether the whole agent names a crawler and none is sent: past
+	// the address's bound, or because the cut lost the name.
+	withheld bool
 }
 
 // agentLedger remembers the crawler agents each address was looked up with, so
@@ -70,16 +73,23 @@ func newAgentLedger() *agentLedger {
 	return &agentLedger{seen: expirable.NewLRU[string, *addressAgents](agentsMax, nil, agentsTTL)}
 }
 
-// claim records agent against ip when it names a crawler, ip is a public
-// address and the address has room, and says whether the lookup sends it. A
-// known agent is sent again.
-func (l *agentLedger) claim(ip, agent string) agentClaim {
-	if agent == "" || !NamesCrawler(agent) {
+// claim records the header's agent, cut to what the API reads, against ip when
+// it names a crawler, ip is a public address and the address has room, and says
+// whether the lookup sends it. A known agent is sent again. One whose name the
+// cut lost claims nothing, as one naming no crawler does.
+func (l *agentLedger) claim(ip, header string) agentClaim {
+	agent := cutAgent(header)
+	named := NamesCrawler(agent)
+	// The whole header is read only where the cut dropped some of it.
+	if !named && (len(agent) == len(header) || !NamesCrawler(header)) {
 		return agentClaim{}
 	}
 	address, public := publicAddress(ip)
 	if !public {
 		return agentClaim{}
+	}
+	if !named {
+		return agentClaim{withheld: true}
 	}
 	digest := sha256.Sum256([]byte(agent))
 	l.mu.Lock()
@@ -93,7 +103,7 @@ func (l *agentLedger) claim(ip, agent string) agentClaim {
 		return agentClaim{named: true, sent: agent}
 	}
 	if len(known.digests) >= MaxAgentsPerAddress {
-		return agentClaim{named: true}
+		return agentClaim{named: true, withheld: true}
 	}
 	// Appended in place: Add again would restart the address's hour.
 	known.digests = append(known.digests, digest)

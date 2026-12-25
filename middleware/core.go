@@ -60,6 +60,13 @@ type Lookup struct {
 	// Blocked reports whether the condition matched. Always false when no
 	// condition was configured.
 	Blocked bool
+	// AgentWithheld reports that AllowBots is on, the address is public and the
+	// request's User-Agent named a crawler, but the lookup went without it: the
+	// address was past MaxAgentsPerAddress crawler agents this hour, or the name
+	// came after the 1,024 bytes an agent is cut to. Read it before taking an
+	// answer with no UserAgent for a plan that serves no verdict, since here none
+	// was asked for.
+	AgentWithheld bool
 }
 
 // MissingFieldAction says what to do when a condition names a member the plan
@@ -264,7 +271,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	options := []internetdata.LookupOption{internetdata.Retries(c.retries)}
 	var claim agentClaim
 	if c.agents != nil {
-		claim = c.agents.claim(ip, cutAgent(strings.TrimSpace(userAgent)))
+		claim = c.agents.claim(ip, strings.TrimSpace(userAgent))
 	}
 	if claim.sent != "" {
 		options = append(options, internetdata.UserAgent(claim.sent))
@@ -276,7 +283,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		if !errors.Is(ctx.Err(), context.Canceled) {
 			c.logFailure(err)
 		}
-		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed}, nil
+		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed, AgentWithheld: claim.withheld}, nil
 	}
 	if len(c.condition) > 0 {
 		if err := c.reportMissing(result, c.agents != nil && claim.sent == ""); err != nil {
@@ -296,9 +303,10 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		verified = result.Bot != nil && internetdata.BoolValue(result.Bot.Verified)
 	}
 	return &Lookup{
-		IP:      ip,
-		Result:  result,
-		Blocked: len(c.condition) > 0 && !verified && Matches(c.condition, result),
+		IP:            ip,
+		Result:        result,
+		Blocked:       len(c.condition) > 0 && !verified && Matches(c.condition, result),
+		AgentWithheld: claim.withheld,
 	}, nil
 }
 
