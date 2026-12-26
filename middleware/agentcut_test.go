@@ -106,6 +106,9 @@ func TestANameCutOffTheAgentIsSaidToBeWithheld(t *testing.T) {
 		want             bool
 	}{
 		{"the name after the cut", crawlerPeer, long + " Googlebot/2.1", true},
+		// Past 16 KB the header is not read for a name, so one padded there counts.
+		{"the name past what is read", crawlerPeer, strings.Repeat("a", 20_000) + " Googlebot/2.1", true},
+		{"too long to read", crawlerPeer, strings.Repeat("a", 20_000), true},
 		{"the name across the cut", crawlerPeer, long[:1020] + " Googlebot/2.1", true},
 		{"the name before the cut", crawlerPeer, "Googlebot/2.1 " + long, false},
 		{"a long browser agent", crawlerPeer, chrome + long, false},
@@ -116,7 +119,7 @@ func TestANameCutOffTheAgentIsSaidToBeWithheld(t *testing.T) {
 			t.Errorf("%s: AgentWithheld = %v, want %v", c.why, got, c.want)
 		}
 	}
-	if want := []bool{false, false, true, false, false}; !slices.Equal(origin.sent, want) {
+	if want := []bool{false, false, false, false, true, false, false}; !slices.Equal(origin.sent, want) {
 		t.Errorf("sent an agent on %v, want %v", origin.sent, want)
 	}
 }

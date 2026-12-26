@@ -22,6 +22,9 @@ const (
 	agentsTTL = time.Hour
 	// agentsMax is how many addresses are remembered at once.
 	agentsMax = 10_000
+	// The most of a header read for a crawler's name the cut dropped. A longer
+	// one counts as naming one, since a name can be padded past any bound.
+	maxNameScanBytes = 16 << 10
 )
 
 // NamesCrawler reports whether a User-Agent names a crawler, the only kind of
@@ -80,8 +83,9 @@ func newAgentLedger() *agentLedger {
 func (l *agentLedger) claim(ip, header string) agentClaim {
 	agent := cutAgent(header)
 	named := NamesCrawler(agent)
-	// The whole header is read only where the cut dropped some of it.
-	if !named && (len(agent) == len(header) || !NamesCrawler(header)) {
+	// The whole header is read only where the cut dropped some of it, and only
+	// so far, since a visitor chooses its length.
+	if !named && (len(agent) == len(header) || len(header) <= maxNameScanBytes && !NamesCrawler(header)) {
 		return agentClaim{}
 	}
 	address, public := publicAddress(ip)
