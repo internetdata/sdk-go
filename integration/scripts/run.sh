@@ -14,19 +14,22 @@
 #      release there is no artifact to test, and unlike an interpreted language a
 #      Go test file naming a method that version does not have will not COMPILE,
 #      so this gate covers the whole suite rather than one test.
-#   2. The staging key is missing. The suite skips from inside itself in that
-#      case, so the skip and its reason land in the test output rather than in
-#      this script's preamble.
+#   2. The staging key is missing. Each test that needs it skips from inside the
+#      suite, so the skip and its reason land in the test output rather than in
+#      this script's preamble, and a test that needs no key runs regardless.
+#
+# A proxy that cannot be reached is neither: the run fails, since a skip would
+# stay green while nothing checked what an install gets.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 # Read from the requirement rather than written here, because a MAJOR bump
-# changes the path: from v2 onwards Go requires it to end in /vN. Hardcoding it
-# meant a v2 release resolved the bare path, found only the v1 tags, and failed
-# with "not a known dependency" - which reads like a proxy problem rather than
-# like this file being out of date.
+# changes the path: from v2 onwards Go requires it to end in /vN. Hardcoded, a
+# v2 release would resolve the bare path, find only the v1 tags, and fail with
+# "not a known dependency" - which reads like a proxy problem rather than like
+# this file being out of date.
 MODULE="$(awk '$1 == "require" && $2 ~ /^github\.com\// {print $2; exit}' go.mod)"
 goModBackup=""
 
@@ -64,20 +67,39 @@ function main() {
 }
 
 # Every tag the module proxy will serve, ascending. This is the resolver `go get`
-# itself uses, so the answer is exactly what an install would see. An unpublished
-# module answers with an empty list rather than an error, and so does one whose
-# repository does not exist, and both mean the same thing here.
+# itself uses, so the answer is exactly what an install would see. A module with
+# no release answers with an empty list. One that does not exist is an error,
+# which reads as an empty list only where the proxy itself says there is no such
+# module.
 #
 # Asked from a scratch module rather than this one: while the required version is
 # still unpublished, every command that loads THIS module's graph fails, which is
 # the state the question is being asked in.
 function publishedVersions() {
-    local probe versions
+    local probe versions status
     probe="$(mktemp -d)"
-    versions="$(cd "$probe" && go mod init sdkprobe >/dev/null 2>&1 &&
-        go list -m -versions -f '{{range .Versions}}{{.}} {{end}}' "$MODULE" 2>/dev/null || true)"
+    if ! versions="$(cd "$probe" && go mod init sdkprobe >/dev/null 2>&1 &&
+        go list -m -versions -f '{{range .Versions}}{{.}} {{end}}' "$MODULE" 2>"$probe/error")" ; then
+        status="$(proxyStatus)"
+        if [ "$status" != 404 ] && [ "$status" != 410 ] ; then
+            cat "$probe/error" >&2
+            echo "==> FAILED: could not ask which versions of ${MODULE} are published (HTTP ${status})" >&2
+            rm -rf "$probe"
+            return 1
+        fi
+        versions=""
+    fi
     rm -rf "$probe"
     echo "$versions" | tr -s ' ' | sed 's/ $//'
+}
+
+# What the first proxy GOPROXY names, or the public one where it names none,
+# answers about the module: an HTTP status, or 000 where nothing answered.
+function proxyStatus() {
+    local proxy
+    proxy="$(go env GOPROXY | tr ',|' '\n\n' | grep -m1 '^http' || true)"
+    proxy="${proxy:-https://proxy.golang.org}"
+    curl -s -o /dev/null -w '%{http_code}' --max-time 60 "${proxy%/}/${MODULE}/@v/list" || true
 }
 
 function requiredVersion() {
