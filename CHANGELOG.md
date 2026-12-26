@@ -2,6 +2,23 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.7.0 - 2026-12-26
+
+### Features
+
+- Take API spec 2026.12.25: a place's region and how exact its point is ([`4ed077b`](https://github.com/internetdata/sdk-go/commit/4ed077b2f09650724f7a3bcd63be7895bd0a1eba))
+- Middleware: say when a crawler's agent was withheld from the lookup ([`204c5d7`](https://github.com/internetdata/sdk-go/commit/204c5d7e0a7b1c9e58d3b712d68c7af6a1e51fde))
+- Middleware: log a lookup answered with a 404, the sign of a wrong base URL ([`8c75f4c`](https://github.com/internetdata/sdk-go/commit/8c75f4ce32d728cd65f3fdd9ac0e7c62f0593109))
+
+### Fixes
+
+- Refuse a lookup answer that holds a null member ([`f4bd04e`](https://github.com/internetdata/sdk-go/commit/f4bd04e0026f45d8e192d77b211710b14d6f794a))
+- Refuse text that is no IP address without repeating it ([`9a09223`](https://github.com/internetdata/sdk-go/commit/9a092231ced1eeedd1d5fd40cdce293c763ad070))
+- Keep a base URL's login out of errors, printed clients and sign-in links ([`705c05a`](https://github.com/internetdata/sdk-go/commit/705c05a593f54726a7950192f458bc458f839dc8))
+- Keep a download link out of the error when its redirect cannot be read ([`3f13362`](https://github.com/internetdata/sdk-go/commit/3f133628596301166f27276373b0b40cb4eb4a5b))
+- Middleware: recognize eight more crawlers ([`c4f6467`](https://github.com/internetdata/sdk-go/commit/c4f6467cc0d01ff30d36abf20860b3baabc5a73d))
+- Middleware: recognize seven more crawlers ([`6dd0668`](https://github.com/internetdata/sdk-go/commit/6dd0668369e821655b247b0f8b53213f31668ca3))
+
 ## 3.6.0 - 2026-12-24
 
 ### Features
