@@ -56,11 +56,11 @@ if bot := result.Bot; bot != nil && internetdata.BoolValue(result.IsBot) {
 
 `is_ispproxy` and `ispproxy` (`IsIspproxy` and `Ispproxy`) are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy.
 
-`is_place` (`IsPlace`, on a paid plan) says whether the address's range serves a place, such as an airport, a hotel or a campus, and `place` (`Place`, on a paid plan that includes it) names it: its category, name, brand, city, country, IATA code and confidence, and the place's own point where the plan includes it. `Latitude` and `Longitude` are `*float64`, nil when the place's point is not known, never 0:
+`is_place` (`IsPlace`, on a paid plan) says whether the address's range serves a place, such as an airport, a hotel or a campus, and `place` (`Place`, on a paid plan that includes it) names it: its category, name, brand, city, region, country, IATA code and confidence, and its point where the plan includes it. `Latitude` and `Longitude` are `*float64`, as exact as `CoordPrecision` says (`place`, `address`, `postal_code` or `city`), and nil for a place that moves, never 0:
 
 ```go
 if place := result.Place; place != nil && internetdata.BoolValue(result.IsPlace) {
-    fmt.Println(*place.Category, *place.Name) // airport Heathrow Airport
+    fmt.Println(*place.Category, *place.Name) // airport London Heathrow Airport
     if place.Latitude != nil && place.Longitude != nil {
         fmt.Println(*place.Latitude, *place.Longitude)
     }

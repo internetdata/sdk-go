@@ -1598,20 +1598,26 @@ type PlaceDetail struct {
 	// Confidence `high` or `medium`: how sure we are that the range serves the place, `medium` less sure than `high`.
 	Confidence *string `json:"confidence,omitempty"`
 
+	// CoordPrecision What `latitude` and `longitude` point at: `place`, the place itself; `address`, its street address; `postal_code` or `city`, the center of either. Empty for a place that moves. On the max tier.
+	CoordPrecision *string `json:"coord_precision,omitempty"`
+
 	// Country ISO 3166 country code of the place, or of the range where the place's is not known.
 	Country *string `json:"country,omitempty"`
 
 	// Iata An airport's three-letter IATA code, empty for any other place.
 	Iata *string `json:"iata,omitempty"`
 
-	// Latitude The place's own latitude, `null` where it is not known. On the max tier.
+	// Latitude The place's latitude, as exact as `coord_precision` says; `null` for a place that moves. On the max tier.
 	Latitude *float64 `json:"latitude,omitempty"`
 
-	// Longitude The place's own longitude, `null` where it is not known. On the max tier.
+	// Longitude The place's longitude, as exact as `coord_precision` says; `null` for a place that moves. On the max tier.
 	Longitude *float64 `json:"longitude,omitempty"`
 
 	// Name The place's name, empty where it is not known or the place moves.
 	Name *string `json:"name,omitempty"`
+
+	// Region The region (state or province) that city is in, empty where it has none or the place moves.
+	Region *string `json:"region,omitempty"`
 }
 
 // ProxyDetail defines model for ProxyDetail.
