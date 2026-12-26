@@ -660,11 +660,11 @@ func TestASeenDayKeptAStringIsHeldToAFullDate(t *testing.T) {
 			raw[member] = value
 			return raw
 		}
-		if _, ok := complete(typ, with("2026-11-23")); !ok {
+		if _, ok := complete(typ, with("2026-11-23"), false); !ok {
 			t.Errorf("%s.%s 2026-11-23 refused", schema, member)
 		}
 		for _, value := range bad {
-			if _, ok := complete(typ, with(value)); ok {
+			if _, ok := complete(typ, with(value), false); ok {
 				t.Errorf("%s.%s %q read", schema, member, value)
 			}
 		}
@@ -785,8 +785,8 @@ func TestAnIspproxyIsReadWithItsDaysHeldAndItsConfidenceAsServed(t *testing.T) {
 	}
 }
 
-// IP Place's detail is read as served. Its point is null where the place's own
-// is not known, which reads nil and never 0 (the equator is a real latitude), a
+// IP Place's detail is read as served. Its point is null for a place that
+// moves, which reads nil and never 0 (the equator is a real latitude), a
 // number reads as a float, and a wrong type fails the call as it does anywhere
 // else. A free answer carries neither member and a bogon's both, empty.
 func TestAPlaceIsReadWithItsPointNullOrANumber(t *testing.T) {
@@ -811,10 +811,11 @@ func TestAPlaceIsReadWithItsPointNullOrANumber(t *testing.T) {
 		t.Fatalf("Lookup: %v", err)
 	}
 	place := result.Place
-	if !BoolValue(result.IsPlace) || place == nil || *place.Category != "airport" || *place.Name != "Heathrow Airport" ||
-		*place.Brand != "Heathrow Airport Holdings" || *place.City != "West Drayton" || *place.Country != "GB" ||
+	if !BoolValue(result.IsPlace) || place == nil || *place.Category != "airport" || *place.Name != "London Heathrow Airport" ||
+		*place.Brand != "Heathrow Airport Holdings" || *place.City != "London" ||
+		*place.Region != "England" || *place.CoordPrecision != "place" || *place.Country != "GB" ||
 		*place.Iata != "LHR" || *place.Confidence != "medium" ||
-		place.Latitude == nil || *place.Latitude != 51.4775 || place.Longitude == nil || *place.Longitude != -0.46139 {
+		place.Latitude == nil || *place.Latitude != 51.472 || place.Longitude == nil || *place.Longitude != -0.46145 {
 		t.Errorf("IsPlace = %v, Place = %+v, want the paid-every-detail answer's", result.IsPlace, place)
 	}
 
@@ -887,7 +888,7 @@ func TestAPlaceIsReadWithItsPointNullOrANumber(t *testing.T) {
 		got.Result.Place.Longitude != nil {
 		t.Errorf("45.83.91.1 = %+v, want its place with a nil point", got)
 	}
-	if got := answers["45.83.91.2"]; got.Err != nil || got.Result.Place == nil || *got.Result.Place.Latitude != 51.4775 {
+	if got := answers["45.83.91.2"]; got.Err != nil || got.Result.Place == nil || *got.Result.Place.Latitude != 51.472 {
 		t.Errorf("45.83.91.2 = %+v, want its place with a point", got)
 	}
 	assertKind(t, answers["45.83.91.3"].Err, KindServerError, http.StatusOK)
