@@ -150,9 +150,10 @@ func New(opts ...Option) (*Client, error) {
 // 2a00:1450::1 are one cache entry and one request. A zoned bogon
 // (fe80::1%eth0) is answered under the text as passed.
 //
-// Anything but an IP address is refused before sending, as a bad_request: the
-// API answers an AS or a domain at the same path, in a shape this call cannot
-// read, so LookupASN and LookupDomain are how to ask for those.
+// Anything but an IP address is refused before sending, as a bad_request whose
+// message does not repeat it: the API answers an AS or a domain at the same
+// path, in a shape this call cannot read, so LookupASN and LookupDomain are how
+// to ask for those.
 //
 // With UserAgent, the answer is cached and shared on the address and that
 // agent together: apart from the address's plain answer and from another
@@ -166,11 +167,9 @@ func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*
 		return nil, err
 	}
 	if _, err := netip.ParseAddr(ip); err != nil {
-		// Escaped as %q escapes it, between the single quotes every library uses.
-		quoted := strconv.Quote(ip)
-		return nil, &Error{Kind: KindBadRequest, Message: fmt.Sprintf(
-			"'%s' is not an IP address: look up an AS with LookupASN, and a domain with LookupDomain",
-			quoted[1:len(quoted)-1])}
+		// The text is never repeated, since a visitor may have written it.
+		return nil, &Error{Kind: KindBadRequest,
+			Message: "not an IP address: look up an AS with LookupASN, and a domain with LookupDomain"}
 	}
 	ip = canonical(ip)
 	if IsBogon(ip) {

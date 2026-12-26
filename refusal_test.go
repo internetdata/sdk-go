@@ -1,14 +1,16 @@
 package internetdata
 
-import "testing"
+import (
+	"testing"
+)
 
 // The refusal names the calls for an AS and a domain, in the words every
-// InternetData library uses, and escapes whatever was passed.
+// InternetData library uses, and never repeats what was passed.
 func TestTheRefusalOfANonAddressNamesTheOtherCalls(t *testing.T) {
-	for in, quoted := range map[string]string{"example.com": "example.com", "a\x1b\nb": `a\x1b\nb`} {
+	const want = "not an IP address: look up an AS with LookupASN, and a domain with LookupDomain"
+	for _, in := range []string{"example.com", "a\x1b\nb"} {
 		stub := newStub(nil)
 		_, err := newTestClient(t, stub).Lookup(t.Context(), in)
-		want := "'" + quoted + "' is not an IP address: look up an AS with LookupASN, and a domain with LookupDomain"
 		apiErr, ok := err.(*Error)
 		if !ok || apiErr.Kind != KindBadRequest || apiErr.Message != want {
 			t.Errorf("Lookup(%q) = %v, want a bad_request saying %q", in, err, want)
