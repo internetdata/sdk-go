@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -86,6 +87,7 @@ func TestARefusedBaseURLDoesNotRepeatItsLogin(t *testing.T) {
 		"https://alice:s3cretpw%zz@api.example.test",
 		"https://alice:s3cretpw/x@api.example.test",
 		"//alice:s3cretpw@api.example.test",
+		"https://alice:s3cretpw",
 	} {
 		_, err := New(WithBaseURL(base))
 		if err == nil {
@@ -129,5 +131,48 @@ func assertNoLogin(t *testing.T, where, said string) {
 			t.Errorf("%s holds the login: %s", where, said)
 			return
 		}
+	}
+}
+
+// A redirect carries the login to its own origin alone, as a login left in the
+// URL would: net/http copies its header to another port on the same host.
+func TestALoginIsNotSentToAnotherOriginByARedirect(t *testing.T) {
+	var mu sync.Mutex
+	got := map[string]string{}
+	note := func(r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		got[r.URL.Path] = r.Header.Get("Authorization")
+	}
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		note(r)
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(other.Close)
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		note(r)
+		switch r.URL.Path {
+		case "/1.1.1.1":
+			http.Redirect(w, r, other.URL+"/elsewhere", http.StatusFound)
+		case "/8.8.8.8":
+			http.Redirect(w, r, "/here", http.StatusFound)
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	t.Cleanup(origin.Close)
+	client, err := New(WithBaseURL("http://alice:s3cretpw@" + strings.TrimPrefix(origin.URL, "http://")))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	_, _ = client.Lookup(t.Context(), "1.1.1.1")
+	_, _ = client.Lookup(t.Context(), "8.8.8.8")
+	mu.Lock()
+	defer mu.Unlock()
+	if sent, asked := got["/elsewhere"]; !asked || sent != "" {
+		t.Errorf("another origin was asked %v and sent %q, want no login", asked, sent)
+	}
+	if got["/here"] == "" {
+		t.Error("a redirect on the same origin carried no login")
 	}
 }

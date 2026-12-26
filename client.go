@@ -694,17 +694,11 @@ func WithAPIKey(key string) Option {
 func WithBaseURL(rawURL string) Option {
 	return func(c *config) error {
 		parsed, err := url.Parse(rawURL)
-		unusable := err != nil || parsed.Scheme == "" || parsed.Host == ""
-		switch {
 		// Neither the URL nor what the parser says of it, which quotes parts of
-		// it, is repeated where it may hold a login.
-		case unusable && strings.Contains(rawURL, "@"):
-			return errors.New("the base url, not repeated since it holds an @ as a login does, " +
-				"needs a scheme, a host and any user and password percent-encoded")
-		case err != nil:
-			return fmt.Errorf("base url %q: %w", rawURL, err)
-		case unusable:
-			return fmt.Errorf("base url %q needs a scheme and a host", rawURL)
+		// it, is repeated: a password can show in either, with or without an @.
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+			return errors.New("the base url needs a scheme, a host, a port that is a number and any user " +
+				"and password percent-encoded (it is not repeated, since it may hold them)")
 		}
 		// Every path appended starts with a slash, and a second one is another
 		// path, which the API answers with a redirect this client never follows.
@@ -949,7 +943,7 @@ type timedDoer struct {
 
 func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", userAgent())
-	sendLogin(req)
+	req = sendLogin(req)
 	timeout, ok := req.Context().Value(timeoutKey{}).(time.Duration)
 	if !ok {
 		return t.client.Do(req)
@@ -962,18 +956,22 @@ func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 // A login in the base URL is sent as net/http would send it, as Basic auth
 // unless the key's header is there, and leaves the request's URL, so that no
 // error naming the request holds it: net/http's own keeps the user name, which
-// may be a token.
-func sendLogin(req *http.Request) {
+// may be a token. The request is marked, for redirectControlled.
+func sendLogin(req *http.Request) *http.Request {
 	login := req.URL.User
 	if login == nil {
-		return
-	}
-	if req.Header.Get("Authorization") == "" {
-		password, _ := login.Password()
-		req.SetBasicAuth(login.Username(), password)
+		return req
 	}
 	req.URL.User = nil
+	if req.Header.Get("Authorization") != "" {
+		return req
+	}
+	password, _ := login.Password()
+	req.SetBasicAuth(login.Username(), password)
+	return req.WithContext(context.WithValue(req.Context(), loginKey{}, true))
 }
+
+type loginKey struct{}
 
 // withoutLogin is a base URL without the user and password it holds, for what
 // is handed to a person: a link for their browser, or a printed client.
@@ -1009,6 +1007,13 @@ func redirectControlled(client *http.Client) *http.Client {
 	controlled.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if req.Context().Value(noRedirectKey{}) != nil {
 			return http.ErrUseLastResponse
+		}
+		// A login goes to no other origin: net/http copies its header to a
+		// subdomain, another port or plain http, where one left in a URL would
+		// not go.
+		if req.Context().Value(loginKey{}) != nil &&
+			(req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host) {
+			req.Header.Del("Authorization")
 		}
 		if inner != nil {
 			return inner(req, via)
