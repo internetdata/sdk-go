@@ -111,8 +111,10 @@ func New(opts ...Option) (*Client, error) {
 	}
 
 	client := &Client{
-		Database:    &DatabaseAPI{api: inner, transfer: untimed(httpClient), retries: cfg.retries},
-		Oauth:       &OauthAPI{api: keyless, baseURL: issuer, retries: cfg.retries, sleep: sleep, now: time.Now},
+		Database: &DatabaseAPI{api: inner, transfer: untimed(httpClient), retries: cfg.retries},
+		Oauth: &OauthAPI{
+			api: keyless, baseURL: withoutLogin(issuer), retries: cfg.retries, sleep: sleep, now: time.Now,
+		},
 		api:         inner,
 		concurrency: cfg.concurrency,
 		retries:     cfg.retries,
@@ -682,16 +684,26 @@ func WithAPIKey(key string) Option {
 
 // WithBaseURL points the client at a different deployment of the API.
 //
+// A user and password in it (https://user:password@host) are sent as Basic
+// auth on a request that carries no API key, and are left out of errors and of
+// AuthorizationURL.
+//
 // Client.Oauth signs in at the apex rather than the API's host, since that is
 // whose issuer it is: api. is dropped from the host and api-<env>. becomes
 // <env>.; any other base URL is used as given.
 func WithBaseURL(rawURL string) Option {
 	return func(c *config) error {
 		parsed, err := url.Parse(rawURL)
-		if err != nil {
+		unusable := err != nil || parsed.Scheme == "" || parsed.Host == ""
+		switch {
+		// Neither the URL nor what the parser says of it, which quotes parts of
+		// it, is repeated where it may hold a login.
+		case unusable && strings.Contains(rawURL, "@"):
+			return errors.New("the base url, not repeated since it holds an @ as a login does, " +
+				"needs a scheme, a host and any user and password percent-encoded")
+		case err != nil:
 			return fmt.Errorf("base url %q: %w", rawURL, err)
-		}
-		if parsed.Scheme == "" || parsed.Host == "" {
+		case unusable:
 			return fmt.Errorf("base url %q needs a scheme and a host", rawURL)
 		}
 		// Every path appended starts with a slash, and a second one is another
@@ -937,6 +949,7 @@ type timedDoer struct {
 
 func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", userAgent())
+	sendLogin(req)
 	timeout, ok := req.Context().Value(timeoutKey{}).(time.Duration)
 	if !ok {
 		return t.client.Do(req)
@@ -944,6 +957,33 @@ func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 	timed := *t.client
 	timed.Timeout = timeout
 	return timed.Do(req)
+}
+
+// A login in the base URL is sent as net/http would send it, as Basic auth
+// unless the key's header is there, and leaves the request's URL, so that no
+// error naming the request holds it: net/http's own keeps the user name, which
+// may be a token.
+func sendLogin(req *http.Request) {
+	login := req.URL.User
+	if login == nil {
+		return
+	}
+	if req.Header.Get("Authorization") == "" {
+		password, _ := login.Password()
+		req.SetBasicAuth(login.Username(), password)
+	}
+	req.URL.User = nil
+}
+
+// withoutLogin is a base URL without the user and password it holds, for what
+// is handed to a person: a link for their browser, or a printed client.
+func withoutLogin(baseURL string) string {
+	parsed, err := url.Parse(baseURL)
+	if err != nil || parsed.User == nil {
+		return baseURL
+	}
+	parsed.User = nil
+	return parsed.String()
 }
 
 func bearer(key string) api.RequestEditorFn {
