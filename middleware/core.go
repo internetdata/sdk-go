@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -111,8 +112,8 @@ type Options[Req any] struct {
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
 	// Logger receives the warnings, and the errors a failed lookup logs: a spent
-	// quota or a capped answer, and a refused API key. Any other failure that
-	// passes by itself is a warning. Each is logged at most once a minute.
+	// quota or a capped answer, a refused API key and a base URL that answers
+	// 404. Any other failure that passes by itself is a warning. Each is logged at most once a minute.
 	// Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header, its first 1,024
@@ -234,8 +235,9 @@ func (c *Core[Req]) Blocking() bool { return len(c.condition) > 0 }
 // under FailClosed. A capped answer (its cap_reached is true; none today) is a
 // failed lookup: nothing is attached. A failed lookup is logged by its kind, each
 // line at most once a minute: at error level a spent quota or capped answer
-// (quota_exceeded) and a refused key (unauthorized, forbidden), and as a warning
-// a failure that passes by itself (network, server_error, rate_limited).
+// (quota_exceeded), a refused key (unauthorized, forbidden) and a 404
+// (bad_request), which means the base URL is wrong, and as a warning a failure
+// that passes by itself (network, server_error, rate_limited).
 func (c *Core[Req]) Evaluate(ctx context.Context, request Req) (*Lookup, error) {
 	return c.EvaluateAgent(ctx, request, "")
 }
@@ -311,9 +313,9 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 }
 
 // logFailure is the only signal a site that fails open gets that its requests are
-// not being checked. It names the kind of failure alone, never the error's text,
-// the address or anything of the request. A bad_request is said nowhere, since a
-// visitor can cause one.
+// not being checked. It names the kind of failure, and a 404's status, never the
+// error's text, the address or anything of the request. A bad_request is said
+// nowhere else, since a visitor can cause one.
 func (c *Core[Req]) logFailure(err error) {
 	var apiErr *internetdata.Error
 	if !errors.As(err, &apiErr) {
@@ -333,6 +335,14 @@ func (c *Core[Req]) logFailure(err error) {
 			c.logger.Error(fmt.Sprintf("a lookup raised %s: the API refused this API key, so requests are "+
 				"not being checked. This one was %s, with nothing attached. Set a key that works (logged at "+
 				"most once a minute).", apiErr.Kind, outcome))
+		}
+	case internetdata.KindBadRequest:
+		// The API answers no address with a 404, so the base URL is wrong and
+		// nobody is checked. Any other bad_request a visitor can cause.
+		if apiErr.StatusCode == http.StatusNotFound && c.refusedLog.open() {
+			c.logger.Error(fmt.Sprintf("a lookup raised %s: it was answered with a 404, which the API answers "+
+				"no address with, so requests are not being checked. This one was %s, with nothing attached. "+
+				"Check the base URL (logged at most once a minute).", apiErr.Kind, outcome))
 		}
 	case internetdata.KindNetwork, internetdata.KindServerError, internetdata.KindRateLimited:
 		if c.failedLog.open() {

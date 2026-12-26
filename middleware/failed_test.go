@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	internetdata "github.com/internetdata/sdk-go/v3"
@@ -109,8 +110,13 @@ func failures(t *testing.T) failureCorpus {
 	return data
 }
 
-// The two lines a failed lookup logs, by the level the corpus gives its kind.
+// The lines a failed lookup logs, by the level and kind the corpus gives it.
 func wantedLine(level, kind, outcome string) logLine {
+	if kind == "bad_request" {
+		return logLine{strings.ToUpper(level), "a lookup raised bad_request: it was answered with a 404, which " +
+			"the API answers no address with, so requests are not being checked. This one was " + outcome +
+			", with nothing attached. Check the base URL (logged at most once a minute)."}
+	}
 	if level == "error" {
 		return logLine{"ERROR", "a lookup raised " + kind + ": the API refused this API key, so requests are " +
 			"not being checked. This one was " + outcome + ", with nothing attached. Set a key that works " +
@@ -218,6 +224,35 @@ func TestEachSortOfFailureKeepsItsOwnClock(t *testing.T) {
 	if len(got) != 3 || !slices.Equal(got[:2], want) || got[2].level != "ERROR" ||
 		!strings.Contains(got[2].msg, "quota_exceeded") {
 		t.Errorf("logged %q, want the refused key, the server error and the spent quota once each", got)
+	}
+}
+
+// The wrong base URL is on the refused key's clock, so the two are one line.
+func TestAWrongBaseURLSharesTheRefusedKeysClock(t *testing.T) {
+	var requests atomic.Int32
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		status := http.StatusNotFound
+		if requests.Add(1) > 1 {
+			status = http.StatusUnauthorized
+		}
+		respond(w, failureCase{Status: status})
+	}))
+	t.Cleanup(origin.Close)
+	log := &journal{}
+	core, err := middleware.New(middleware.Options[string]{
+		APIKey: "key", BaseURL: origin.URL, Logger: slog.New(log),
+	}, selectorOf(publicIP))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	for range 2 {
+		if lookup, err := core.Evaluate(t.Context(), "request"); err != nil || lookup.Err == nil {
+			t.Fatalf("Evaluate = %+v, %v, want a failed lookup", lookup, err)
+		}
+	}
+	want := []logLine{wantedLine("error", "bad_request", "let through")}
+	if got := log.seen(); !slices.Equal(got, want) {
+		t.Errorf("logged %q, want %q", got, want)
 	}
 }
 
