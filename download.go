@@ -220,7 +220,9 @@ func withoutLink(err error, link string) error {
 	switch text := cause.Error(); {
 	case strings.HasPrefix(text, "failed to parse Location header"):
 		cause = errors.New("failed to parse the redirect's Location header")
-	case quotesQuery(text, link), quotesQuery(text, failed.URL):
+	// A response header net/http cannot read is quoted whole in its error, and
+	// the link travels in one.
+	case strings.Contains(text, "malformed MIME header"), quotesQuery(text, link), quotesQuery(text, failed.URL):
 		cause = hiddenCause{cause}
 	}
 	return &url.Error{Op: failed.Op, URL: host, Err: cause}
