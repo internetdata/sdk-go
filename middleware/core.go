@@ -237,8 +237,9 @@ func (c *Core[Req]) Blocking() bool { return len(c.condition) > 0 }
 // failed lookup: nothing is attached. A failed lookup is logged by its kind, each
 // line at most once a minute: at error level a spent quota or capped answer
 // (quota_exceeded), a refused key (unauthorized, forbidden) and a 404
-// (bad_request), which means the base URL is wrong, and as a warning a failure
-// that passes by itself (network, server_error, rate_limited).
+// (bad_request), which means the base URL is wrong (said of no zoned address),
+// and as a warning a failure that passes by itself (network, server_error,
+// rate_limited).
 func (c *Core[Req]) Evaluate(ctx context.Context, request Req) (*Lookup, error) {
 	return c.EvaluateAgent(ctx, request, "")
 }
@@ -284,7 +285,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		// A visitor who went away canceled their own lookup: nothing of ours
 		// failed, and a visitor can do that at will.
 		if !errors.Is(ctx.Err(), context.Canceled) {
-			c.logFailure(err)
+			c.logFailure(ip, err)
 		}
 		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed, AgentWithheld: claim.withheld}, nil
 	}
@@ -317,7 +318,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 // not being checked. It names the kind of failure, and a 404's status, never the
 // error's text, the address or anything of the request. A bad_request is said
 // nowhere else, since a visitor can cause one.
-func (c *Core[Req]) logFailure(err error) {
+func (c *Core[Req]) logFailure(ip string, err error) {
 	var apiErr *internetdata.Error
 	if !errors.As(err, &apiErr) {
 		return
@@ -339,8 +340,10 @@ func (c *Core[Req]) logFailure(err error) {
 		}
 	case internetdata.KindBadRequest:
 		// The API answers no address with a 404, so the base URL is wrong and
-		// nobody is checked. Any other bad_request a visitor can cause.
-		if apiErr.StatusCode == http.StatusNotFound && c.refusedLog.open() {
+		// nobody is checked. Any other bad_request a visitor can cause, and so
+		// can they a zoned address's 404: the zone is free text, sent in the
+		// path, which a gateway may answer with one.
+		if apiErr.StatusCode == http.StatusNotFound && !strings.Contains(ip, "%") && c.refusedLog.open() {
 			c.logger.Error(fmt.Sprintf("a lookup raised %s: it was answered with a 404, which the API answers "+
 				"no address with, so requests are not being checked. This one was %s, with nothing attached. "+
 				"Check the base URL (logged at most once a minute).", apiErr.Kind, outcome))

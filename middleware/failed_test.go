@@ -5,6 +5,7 @@ package middleware_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -253,6 +254,46 @@ func TestAWrongBaseURLSharesTheRefusedKeysClock(t *testing.T) {
 	want := []logLine{wantedLine("error", "bad_request", "let through")}
 	if got := log.seen(); !slices.Equal(got, want) {
 		t.Errorf("logged %q, want %q", got, want)
+	}
+}
+
+// A visitor behind a trusted header can write an IPv6 zone, and a gateway that
+// decodes %2F may answer that path 404, so it says nothing of the base URL.
+func TestA404ToAZonedAddressIsSaidNowhere(t *testing.T) {
+	const address = "2606:4700:4700::1111"
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		respond(w, failureCase{Status: http.StatusNotFound})
+	}))
+	t.Cleanup(origin.Close)
+	for _, failClosed := range []bool{false, true} {
+		log := &journal{}
+		core, err := middleware.New(middleware.Options[string]{
+			APIKey: "key", BaseURL: origin.URL, FailClosed: failClosed, Logger: slog.New(log),
+		}, func(ip string) string { return ip })
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		evaluate := func(ip string) {
+			t.Helper()
+			lookup, err := core.Evaluate(t.Context(), ip)
+			var failed *internetdata.Error
+			if err != nil || !errors.As(lookup.Err, &failed) || failed.StatusCode != http.StatusNotFound ||
+				lookup.Blocked != failClosed {
+				t.Fatalf("Evaluate(%q) = %+v, %v, want a 404 and blocked %v", ip, lookup, err, failClosed)
+			}
+		}
+
+		evaluate(address + "%x/y")
+		if got := log.seen(); len(got) != 0 {
+			t.Errorf("a zoned address logged %q", got)
+		}
+		// Nor did it take the minute from the request that does show the fault.
+		evaluate(address)
+		outcome := map[bool]string{false: "let through", true: "refused"}[failClosed]
+		want := []logLine{wantedLine("error", "bad_request", outcome)}
+		if got := log.seen(); !slices.Equal(got, want) {
+			t.Errorf("logged %q, want %q", got, want)
+		}
 	}
 }
 
