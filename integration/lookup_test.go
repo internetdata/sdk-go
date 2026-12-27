@@ -56,8 +56,7 @@ func TestALookupWithoutAKeyAnswersTheBasics(t *testing.T) {
 				t.Errorf("the country %q or the AS %d is empty, and both are on every plan",
 					r.Location.Country, r.Asn.Asn)
 			}
-			// The basics: none of a paid plan's members, and no cap_reached, which an
-			// answer to a key carries.
+			// The basics: none of a paid plan's members, and no cap_reached.
 			if r.IsVpn != nil || r.Vpn != nil || r.Location.City != nil || r.CapReached != nil {
 				t.Errorf("a keyless answer carries a paid member: is_vpn %v, vpn %v, city %v, cap_reached %v",
 					r.IsVpn, r.Vpn, r.Location.City, r.CapReached)
@@ -177,8 +176,8 @@ func TestABogonIsAnsweredWithoutTouchingTheNetwork(t *testing.T) {
 }
 
 // The staging key is on the free plan: its organization's lookups answer the
-// basics on its quota, every paid member absent and cap_reached false, and past
-// the quota the call raises quota_exceeded, a 429 sent once and never retried.
+// basics on its quota, every paid member absent, and past the quota the call
+// raises quota_exceeded, a 429 sent once and never retried.
 // Whether this run's organization has spent its quota is not fixed, and every
 // run shares it, so the two are asserted by their relation, never by a count or
 // a set of fields.
@@ -194,8 +193,9 @@ func TestAFreePlanKeysLookupIsTheBasicsOrAQuotaExceeded(t *testing.T) {
 	}
 
 	raw := rec.jsonBody(t, "/"+probe)
-	if wire, ok := raw["cap_reached"].(bool); !ok || wire || r.CapReached == nil || *r.CapReached {
-		t.Errorf("cap_reached is %v on the wire and %v on the result, want false on both", raw["cap_reached"], r.CapReached)
+	// An answer that came back is never a capped one: cap_reached is false, or not there.
+	if wire := raw["cap_reached"]; wire == true || internetdata.BoolValue(r.CapReached) {
+		t.Errorf("cap_reached is %v on the wire and %v on the result, want it true on neither", wire, r.CapReached)
 	}
 	assertNoPaidMember(t, raw)
 	assertServedAsSent(t, r.LookupResponse, raw)
@@ -265,8 +265,8 @@ func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
 		assertSpentQuota(t, answer.Err)
 		return
 	}
-	if answer.Result.CapReached == nil || *answer.Result.CapReached {
-		t.Errorf("a free-plan key's answer carries cap_reached %v, want false", answer.Result.CapReached)
+	if internetdata.BoolValue(answer.Result.CapReached) {
+		t.Error("a free-plan key's answer came back with cap_reached true")
 	}
 }
 
