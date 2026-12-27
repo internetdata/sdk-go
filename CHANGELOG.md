@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.7.1 - 2026-12-27
+
+### Fixes
+
+- Middleware: read four more crawlers' names ([`495dc84`](https://github.com/internetdata/sdk-go/commit/495dc84c3f1873a2ab76a3d11e3aefaf45a9339b))
+- Middleware: log nothing for a 404 to a zoned address ([`94e516a`](https://github.com/internetdata/sdk-go/commit/94e516aa24a1369358ad0bb879bcf3a9c0056559))
+- Hide an @ in the base URL's path from errors and printed clients ([`88d9b4b`](https://github.com/internetdata/sdk-go/commit/88d9b4b89fda675dd4839369fe378303783ddf0c))
+
 ## 3.7.0 - 2026-12-26
 
 ### Features
