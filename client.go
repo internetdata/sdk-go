@@ -113,7 +113,7 @@ func New(opts ...Option) (*Client, error) {
 	client := &Client{
 		Database: &DatabaseAPI{api: inner, transfer: untimed(httpClient), retries: cfg.retries},
 		Oauth: &OauthAPI{
-			api: keyless, baseURL: withoutLogin(issuer), retries: cfg.retries, sleep: sleep, now: time.Now,
+			api: keyless, baseURL: ptr(withoutLogin(issuer)), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
 		api:         inner,
 		concurrency: cfg.concurrency,
@@ -686,7 +686,9 @@ func WithAPIKey(key string) Option {
 //
 // A user and password in it (https://user:password@host) are sent as Basic
 // auth on a request that carries no API key, and are left out of errors and of
-// AuthorizationURL.
+// AuthorizationURL. Percent-encode a / in the password: a raw one is read as a
+// port and a path, which errors and a printed client hide up to its @, but
+// AuthorizationURL, a link that has to work, holds.
 //
 // Client.Oauth signs in at the apex rather than the API's host, since that is
 // whose issuer it is: api. is dropped from the host and api-<env>. becomes
@@ -944,13 +946,18 @@ type timedDoer struct {
 func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", userAgent())
 	req = sendLogin(req)
-	timeout, ok := req.Context().Value(timeoutKey{}).(time.Duration)
-	if !ok {
-		return t.client.Do(req)
+	client := t.client
+	if timeout, ok := req.Context().Value(timeoutKey{}).(time.Duration); ok {
+		timed := *t.client
+		timed.Timeout = timeout
+		client = &timed
 	}
-	timed := *t.client
-	timed.Timeout = timeout
-	return timed.Do(req)
+	res, err := client.Do(req)
+	var named *url.Error
+	if errors.As(err, &named) {
+		named.URL = withoutPathLogin(named.URL)
+	}
+	return res, err
 }
 
 // A login in the base URL is sent as net/http would send it, as Basic auth
@@ -981,6 +988,22 @@ func withoutLogin(baseURL string) string {
 		return baseURL
 	}
 	parsed.User = nil
+	return parsed.String()
+}
+
+// withoutPathLogin is a URL with its path hidden up to its last @, for an
+// error: a password holding a raw / reads as a port and then a path, and such a
+// base URL is accepted, since an @ in a path is legitimate.
+func withoutPathLogin(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	at := strings.LastIndex(parsed.Path, "@")
+	if at < 0 {
+		return rawURL
+	}
+	parsed.Path, parsed.RawPath = "/..."+parsed.Path[at:], ""
 	return parsed.String()
 }
 
