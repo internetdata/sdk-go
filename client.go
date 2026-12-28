@@ -952,7 +952,7 @@ type timedDoer struct {
 
 func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", userAgent())
-	req = sendLogin(req)
+	sendLogin(req)
 	client := t.client
 	if timeout, ok := req.Context().Value(timeoutKey{}).(time.Duration); ok {
 		timed := *t.client
@@ -970,22 +970,18 @@ func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 // A login in the base URL is sent as net/http would send it, as Basic auth
 // unless the key's header is there, and leaves the request's URL, so that no
 // error naming the request holds it: net/http's own keeps the user name, which
-// may be a token. The request is marked, for redirectControlled.
-func sendLogin(req *http.Request) *http.Request {
+// may be a token.
+func sendLogin(req *http.Request) {
 	login := req.URL.User
 	if login == nil {
-		return req
+		return
+	}
+	if req.Header.Get("Authorization") == "" {
+		password, _ := login.Password()
+		req.SetBasicAuth(login.Username(), password)
 	}
 	req.URL.User = nil
-	if req.Header.Get("Authorization") != "" {
-		return req
-	}
-	password, _ := login.Password()
-	req.SetBasicAuth(login.Username(), password)
-	return req.WithContext(context.WithValue(req.Context(), loginKey{}, true))
 }
-
-type loginKey struct{}
 
 // withoutLogin is a base URL without the user and password it holds, for what
 // is handed to a person: a link for their browser, or a printed client.
@@ -1038,11 +1034,10 @@ func redirectControlled(client *http.Client) *http.Client {
 		if req.Context().Value(noRedirectKey{}) != nil {
 			return http.ErrUseLastResponse
 		}
-		// A login goes to no other origin: net/http copies its header to a
-		// subdomain, another port or plain http, where one left in a URL would
-		// not go.
-		if req.Context().Value(loginKey{}) != nil &&
-			(req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host) {
+		// The key, or a base URL's login, goes to no other origin: net/http
+		// copies its header to a subdomain, another port or plain http. A move
+		// from http to https on the same host keeps it.
+		if req.URL.Host != via[0].URL.Host || via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
 			req.Header.Del("Authorization")
 		}
 		if inner != nil {
