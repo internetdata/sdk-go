@@ -48,6 +48,11 @@ const (
 	// batchMax is the most addresses POST /batch takes in one call; a larger
 	// batch is sent in chunks of this size.
 	batchMax = 1000
+	// The longest body POST /batch reads: a longer one is refused whole, with a
+	// 413.
+	batchMaxBytes = 512 << 10
+	// A batch's body before any entry is in it.
+	batchEnvelope = len(`{"ips":[],"user_agents":{}}`)
 )
 
 // Client is a client for the InternetData API. It is safe for concurrent use.
@@ -329,9 +334,11 @@ func (c *Client) LookupDomain(
 //
 // Bogons are answered locally and cached answers are reused, and an address
 // with a request already in flight, a Lookup's or another batch's, awaits that
-// request; whatever is left goes to POST /batch in chunks of up to 1000, with at
-// most `concurrency` chunks in flight, and a Lookup arriving meanwhile awaits
-// this batch's answer for its address. The answers are keyed by address rather than positional,
+// request; whatever is left goes to POST /batch in chunks of up to 1000
+// addresses and 512 KB of body, so an over-long line never fails the others,
+// with at most `concurrency` chunks in flight, and a Lookup arriving meanwhile
+// awaits this batch's answer for its address. An entry too long to fit a body on
+// its own is sent alone, and the API's 413 is its error. The answers are keyed by address rather than positional,
 // so duplicates in the input collapse to a single entry and the caller never
 // has to line two lists up. An address that fails carries its error as its
 // value, a capped answer's *CappedError included, so one bad entry cannot lose
@@ -456,7 +463,7 @@ func (c *Client) lookupBatch(
 
 	// One map of answers per chunk, written by index so the workers need no
 	// lock, and merged afterwards.
-	chunks := chunk(pending, batchMax)
+	chunks := batchChunks(pending)
 	answers := make([]map[answerKey]BatchResult, len(chunks))
 	group := new(errgroup.Group)
 	group.SetLimit(call.concurrency)
@@ -508,7 +515,7 @@ func (c *Client) shareBatch(
 	go func() {
 		group := new(errgroup.Group)
 		group.SetLimit(call.concurrency)
-		for _, addrs := range chunk(send, batchMax) {
+		for _, addrs := range batchChunks(send) {
 			group.Go(func() error {
 				sendCtx, done, awaited := c.flights.send(detached, led, addrs)
 				defer done()
@@ -735,7 +742,7 @@ func WithoutCache() Option {
 }
 
 // WithConcurrency sets how many batch requests - chunks of up to 1000
-// addresses - a batch keeps in flight. Default 8.
+// addresses and 512 KB - a batch keeps in flight. Default 8.
 func WithConcurrency(n int) Option {
 	return func(c *config) error {
 		if n < 1 {
@@ -801,8 +808,8 @@ func Retries(n int) LookupOption {
 }
 
 // Concurrency overrides the client's in-flight limit for this batch - how many
-// chunks of up to 1000 addresses are sent at once - so one large batch does not
-// need a second client to widen it.
+// chunks of up to 1000 addresses and 512 KB are sent at once - so one large
+// batch does not need a second client to widen it.
 func Concurrency(n int) BatchOption {
 	return concurrencyOption(n)
 }
@@ -1134,15 +1141,40 @@ func dedupe(ips []string) []string {
 	return unique
 }
 
-// chunk splits a batch into consecutive slices of at most size each.
-func chunk[T any](items []T, size int) [][]T {
-	var out [][]T
-	for len(items) > size {
-		out = append(out, items[:size])
-		items = items[size:]
+// batchChunks splits a batch's pairs, in order, into the requests they are sent
+// in: each of at most batchMax addresses and a body of at most batchMaxBytes. A
+// pair too long on its own goes alone. Measured one pair at a time, so sizing
+// never builds a body of everything passed.
+func batchChunks(keys []answerKey) [][]answerKey {
+	var chunks [][]answerKey
+	start, size := 0, batchEnvelope
+	for i, key := range keys {
+		// The address and a comma in ips, and it again beside its agent in
+		// user_agents.
+		entry := jsonSize(key.ip) + 1
+		if key.agent != "" {
+			entry += jsonSize(key.ip) + jsonSize(key.agent) + 2
+		}
+		if i > start && (i-start == batchMax || size+entry > batchMaxBytes) {
+			chunks = append(chunks, keys[start:i])
+			start, size = i, batchEnvelope
+		}
+		size += entry
 	}
-	if len(items) > 0 {
-		out = append(out, items)
+	if start < len(keys) {
+		chunks = append(chunks, keys[start:])
 	}
-	return out
+	return chunks
+}
+
+// jsonSize is the bytes text takes in a body, escaped as json.Marshal does it
+// there. Text longer than any body is not encoded, since it goes alone whatever
+// it comes to.
+func jsonSize(text string) int {
+	if len(text) > batchMaxBytes {
+		return len(text)
+	}
+	// A string always encodes.
+	encoded, _ := json.Marshal(text)
+	return len(encoded)
 }
