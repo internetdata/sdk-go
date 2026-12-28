@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -259,4 +260,50 @@ func (h *hostsAsked) RoundTrip(req *http.Request) (*http.Response, error) {
 		StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("{}")),
 		Request: req,
 	}, nil
+}
+
+// A base URL with a login and an API key too: every API request carries the key
+// once, never the login in its place or beside it, and the transfer to object
+// storage carries neither.
+func TestAKeyIsSentInPlaceOfTheBaseURLsLogin(t *testing.T) {
+	var mu sync.Mutex
+	got := map[string][]string{}
+	var origin *httptest.Server
+	origin = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		got[r.URL.Path] = r.Header.Values("Authorization")
+		if r.URL.Path == pathDownload {
+			w.Header().Set("Location", origin.URL+"/blob")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(origin.Close)
+	address := strings.TrimPrefix(origin.URL, "http://")
+	client, err := New(WithBaseURL("http://alice:s3cretpw@"+address), WithAPIKey("s3cretkey"), WithoutCache())
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	_, _ = client.Lookup(t.Context(), "1.1.1.1")
+	_, _ = client.LookupBatch(t.Context(), []string{"1.1.1.1", "8.8.8.8"})
+	_, _ = client.Database.List(t.Context())
+	link, err := client.Database.DownloadURL(t.Context(), "bogon_ip_v1", FormatCSVGZ)
+	if err != nil || link != origin.URL+"/blob" {
+		t.Fatalf("DownloadURL = %q, %v", link, err)
+	}
+	_, _ = client.Database.DownloadBytes(t.Context(), "bogon_ip_v1", FormatCSVGZ)
+
+	mu.Lock()
+	defer mu.Unlock()
+	for _, path := range []string{"/1.1.1.1", "/batch", pathList, pathDownload} {
+		if !slices.Equal(got[path], []string{"Bearer s3cretkey"}) {
+			t.Errorf("%s was sent %q, want the key alone", path, got[path])
+		}
+	}
+	if sent, asked := got["/blob"]; !asked || len(sent) != 0 {
+		t.Errorf("object storage was asked %v and sent %q, want nothing", asked, sent)
+	}
 }
