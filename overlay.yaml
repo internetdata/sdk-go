@@ -28,6 +28,11 @@
 # private-use AS numbers above 2^31; generated as served, OtherOrigins would stop
 # being a []int and become a []int64, and every caller that reads it as one would
 # stop compiling.
+#
+# Spec 2026.12.27.2 added ProxyDetail.match as an enum; it is a string, as
+# IspproxyDetail.confidence is, so a value the spec does not list comes back as
+# served. It also deprecated cap_reached, whose three actions end each
+# description with its own "Deprecated:" paragraph, as the older ones do.
 overlay: 1.0.0
 info:
   title: Public types held at their v2 shape
@@ -99,6 +104,8 @@ actions:
     remove: true
   - target: $.components.schemas.IspproxyDetail.properties.confidence.enum
     remove: true
+  - target: $.components.schemas.ProxyDetail.properties.match.enum
+    remove: true
   - target: $.components.schemas.LookupResponse.properties.hosted_domains
     update:
       deprecated: false
@@ -111,3 +118,15 @@ actions:
     update:
       deprecated: false
       description: "`reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.\n\nDeprecated: use ReverseIP."
+  - target: $.components.schemas.LookupResponse.properties.cap_reached
+    update:
+      deprecated: false
+      description: "`true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.\n\nDeprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error."
+  - target: $.components.schemas.AsnLookupResponse.properties.cap_reached
+    update:
+      deprecated: false
+      description: "`true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.\n\nDeprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error."
+  - target: $.components.schemas.DomainLookupResponse.properties.cap_reached
+    update:
+      deprecated: false
+      description: "`true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.\n\nDeprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error."

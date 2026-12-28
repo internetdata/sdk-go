@@ -1053,7 +1053,7 @@ type corpusBatch struct {
 }
 
 // A value the API adds to a closed vocabulary in an answer (a tier, a
-// standing, a license type, a format, an outcome) is handed back as served,
+// standing, a license type, a format, an outcome, a proxy's match) is handed back as served,
 // never a failed call. Each corpus case serves its answer, and each expect
 // path is read through the wire names of the typed result, re-encoded.
 func TestAValueTheAPIAddsToAVocabularyIsHandedBackAsServed(t *testing.T) {
@@ -1066,6 +1066,7 @@ func TestAValueTheAPIAddsToAVocabularyIsHandedBackAsServed(t *testing.T) {
 			Cases []struct {
 				Name   string          `json:"name"`
 				Call   string          `json:"call"`
+				Target string          `json:"target"`
 				Answer json.RawMessage `json:"answer"`
 				Expect map[string]any  `json:"expect"`
 			} `json:"cases"`
@@ -1074,13 +1075,16 @@ func TestAValueTheAPIAddsToAVocabularyIsHandedBackAsServed(t *testing.T) {
 	if err := json.Unmarshal(raw, &data); err != nil {
 		t.Fatal(err)
 	}
-	calls := map[string]func(ctx context.Context, c *Client) (any, error){
-		"myEntitlement": func(ctx context.Context, c *Client) (any, error) { return c.MyEntitlement(ctx) },
-		"listDatabases": func(ctx context.Context, c *Client) (any, error) {
+	calls := map[string]func(ctx context.Context, c *Client, target string) (any, error){
+		"lookup": func(ctx context.Context, c *Client, target string) (any, error) { return c.Lookup(ctx, target) },
+		"myEntitlement": func(ctx context.Context, c *Client, _ string) (any, error) {
+			return c.MyEntitlement(ctx)
+		},
+		"listDatabases": func(ctx context.Context, c *Client, _ string) (any, error) {
 			databases, err := c.Database.List(ctx)
 			return map[string]any{"databases": databases}, err
 		},
-		"listDownloads": func(ctx context.Context, c *Client) (any, error) {
+		"listDownloads": func(ctx context.Context, c *Client, _ string) (any, error) {
 			downloads, err := c.Database.Downloads(ctx, 5)
 			return map[string]any{"downloads": downloads}, err
 		},
@@ -1095,7 +1099,7 @@ func TestAValueTheAPIAddsToAVocabularyIsHandedBackAsServed(t *testing.T) {
 				t.Fatalf("no call for the corpus's %q", c.Call)
 			}
 			transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: string(c.Answer)}
-			got, err := call(t.Context(), fixedClient(t, transport))
+			got, err := call(t.Context(), fixedClient(t, transport), c.Target)
 			if err != nil {
 				t.Fatalf("%s: %v", c.Call, err)
 			}

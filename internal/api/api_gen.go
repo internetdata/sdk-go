@@ -382,7 +382,7 @@ type Asn struct {
 	Type *string `json:"type,omitempty"`
 }
 
-// AsnHostedDomains The shape of the deprecated `hosted_domains`: the same as `ReverseAsn`, the shape of the member that replaces it.
+// AsnHostedDomains The shape of `hosted_domains`, which is no longer returned: the same as `ReverseAsn`, the shape of the member that replaced it.
 type AsnHostedDomains struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains *[]string `json:"domains,omitempty"`
@@ -399,7 +399,9 @@ type AsnLookupResponse struct {
 	// Asn The AS number.
 	Asn int `json:"asn"`
 
-	// CapReached On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
+	// CapReached `true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.
+	//
+	// Deprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Country The country its registry assigned it to.
@@ -577,7 +579,7 @@ type BotDetail struct {
 	// Categories What those bots do: `search_engine`, `ai_training`, `ai_search`, `ai_assistant`, `ai_agent`, `seo`, `ads`, `preview`, `feed`, `monitoring`, `archiver`, `scanner`, `link_security`, `webhook` or `other`; `[]` where unknown.
 	Categories *[]string `json:"categories,omitempty"`
 
-	// Confidence `high`, `medium` or `low`: how sure we are the address is what the row says.
+	// Confidence `high` or `medium`: how sure we are the address is what the row says.
 	Confidence *string `json:"confidence,omitempty"`
 
 	// FirstSeen The first day the address was seen as such.
@@ -604,7 +606,7 @@ type BotDetail struct {
 
 // CarrierDetail defines model for CarrierDetail.
 type CarrierDetail struct {
-	// Confidence `high`, `medium` or `low`.
+	// Confidence `high` or `medium`.
 	Confidence *string `json:"confidence,omitempty"`
 
 	// Country ISO 3166 country code.
@@ -675,7 +677,7 @@ type ClientRegistrationRequest struct {
 	TokenEndpointAuthMethod *string `json:"token_endpoint_auth_method,omitempty"`
 }
 
-// CohostedDomains The shape of the deprecated `cohosted_domains`: the same as `DomainReverseIp`, the shape of the member that replaces it.
+// CohostedDomains The shape of `cohosted_domains`, which is no longer returned: the same as `DomainReverseIp`, the shape of the member that replaced it.
 type CohostedDomains struct {
 	// Domains Up to 10 of them, the most popular first, the domain itself left out; `[]` when none does.
 	Domains []string `json:"domains"`
@@ -1029,7 +1031,9 @@ type DomainLookupResponse struct {
 	// Backlinks The registered domains whose home page links to this one, how many and the 10 most popular. On a paid plan.
 	Backlinks *DomainBacklinks `json:"backlinks,omitempty"`
 
-	// CapReached On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
+	// CapReached `true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.
+	//
+	// Deprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// CohostedDomains `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
@@ -1280,7 +1284,7 @@ type Error struct {
 	Rc string `json:"rc"`
 }
 
-// HostedDomains The shape of the deprecated `hosted_domains`: the same as `ReverseIp`, the shape of the member that replaces it.
+// HostedDomains The shape of `hosted_domains`, which is no longer returned: the same as `ReverseIp`, the shape of the member that replaced it.
 type HostedDomains struct {
 	// Domains Up to 10 of them, the most popular first; `[]` when none does.
 	Domains *[]string `json:"domains,omitempty"`
@@ -1405,7 +1409,9 @@ type LookupResponse struct {
 	// Bot `{}` when `is_bot` is false. On a paid plan.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
+	// CapReached `true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.
+	//
+	// Deprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Carrier `{}` when `is_carrier` is false. On a paid plan.
@@ -1467,7 +1473,7 @@ type LookupResponse struct {
 	// IsIspproxy In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
 	IsIspproxy *bool `json:"is_ispproxy,omitempty"`
 
-	// IsMobproxy In Mobile Proxy IP's 90-day window. On a paid plan.
+	// IsMobproxy In Mobile Proxy IP's 90-day window. An IPv6 address counts for 7 days after any address in its /64 was. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
 	// IsPlace In IP Place: the address's range serves a place, such as an airport, a hotel or a campus. On a paid plan.
@@ -1479,7 +1485,7 @@ type LookupResponse struct {
 	// IsRelay In Relay IP: an anonymizing relay such as iCloud Private Relay.
 	IsRelay bool `json:"is_relay"`
 
-	// IsResproxy In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan.
+	// IsResproxy In Residential Proxy IP's 90-day window: a residential proxy exit. An IPv6 address counts for 7 days after any address in its /64 was one. On a paid plan.
 	IsResproxy *bool `json:"is_resproxy,omitempty"`
 
 	// IsSatellite In Satellite IP: a satellite operator's address space. On a paid plan.
@@ -1620,9 +1626,10 @@ type PlaceDetail struct {
 	Region *string `json:"region,omitempty"`
 }
 
-// ProxyDetail defines model for ProxyDetail.
+// ProxyDetail A proxy pool's sightings of the address in the last 90 days or, where `match` is `block`, of its IPv6 /64
+// in the last 7.
 type ProxyDetail struct {
-	// FirstSeen The first day of the window the address was seen as an exit.
+	// FirstSeen The first day of the window the address, or on a `block` match its /64, was seen as an exit.
 	FirstSeen *string `json:"first_seen,omitempty"`
 
 	// Hits How many times it was seen in the window.
@@ -1630,11 +1637,17 @@ type ProxyDetail struct {
 
 	// HitsDaysPct The highest share of the window's days, in percent, on which any one proxy pool saw
 	// it: an address several pools share reads its busiest pool's share, not the days they
-	// saw it on together.
+	// saw it on together. The window is 90 days, or 7 on a `block` match, where one day is `14`.
 	HitsDaysPct *int `json:"hits_days_pct,omitempty"`
 
 	// LastSeen The last day it was.
 	LastSeen *string `json:"last_seen,omitempty"`
+
+	// Match What was seen: `address`, this address itself, or `block`, another address in its /64, the IPv6 block
+	// one home or one phone holds. On a `block` match every other field is the /64's, over its 7 days. An
+	// address that matches both ways reads `address`, and IPv4 always does. In `resproxy` and `mobproxy`
+	// only: a datacenter proxy matches by the address alone.
+	Match *string `json:"match,omitempty"`
 
 	// Provider The proxy pool's ID in its catalog, empty where unattributed.
 	Provider *string `json:"provider,omitempty"`
@@ -1723,7 +1736,7 @@ type SatelliteDetail struct {
 	// Asn The AS the operator announces it from.
 	Asn *int `json:"asn,omitempty"`
 
-	// Confidence `high`, `medium` or `low`.
+	// Confidence `high` or `medium`.
 	Confidence *string `json:"confidence,omitempty"`
 
 	// Country ISO 3166 country code.
@@ -1855,11 +1868,11 @@ type UserAgentVerdict struct {
 	// Kind `browser`, `inapp`, `automation`, `bot`, `ai-bot`, `http-client` or `unknown`: what kind of client the user agent says it is.
 	Kind string `json:"kind"`
 
-	// Verdict `verified`: the agent's operator vouches for this address as it. `spoofed`: the operator of a bot that publishes its addresses, or whose registered space it uses, does not vouch for this one, or this address posed as the bot before. `unverifiable`: a bot no published list or registered space can confirm. `not_bot`: a browser, an app or a script.
+	// Verdict `verified`: the agent's operator vouches for this address as it. `spoofed`: the operator of a bot that publishes its addresses, or whose registered space it uses, does not vouch for this one, or this address posed as the bot before. `unverifiable`: a bot no published list or registered space can confirm, or an address that may still be its operator's. `not_bot`: a browser, an app or a script.
 	Verdict UserAgentVerdictVerdict `json:"verdict"`
 }
 
-// UserAgentVerdictVerdict `verified`: the agent's operator vouches for this address as it. `spoofed`: the operator of a bot that publishes its addresses, or whose registered space it uses, does not vouch for this one, or this address posed as the bot before. `unverifiable`: a bot no published list or registered space can confirm. `not_bot`: a browser, an app or a script.
+// UserAgentVerdictVerdict `verified`: the agent's operator vouches for this address as it. `spoofed`: the operator of a bot that publishes its addresses, or whose registered space it uses, does not vouch for this one, or this address posed as the bot before. `unverifiable`: a bot no published list or registered space can confirm, or an address that may still be its operator's. `not_bot`: a browser, an app or a script.
 type UserAgentVerdictVerdict string
 
 // WebDetail defines model for WebDetail.
@@ -2467,9 +2480,9 @@ type ClientInterface interface {
 	// Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
 	// is registered and which DNS record types it has; from the starter tier the records themselves, up to
 	// 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
-	// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
-	// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
-	// home page redirects or links to it; on the max tier the company IP Company names by it. An
+	// the network announcing each address, the domains naming it their nameserver or mail server, what its home
+	// page says of itself and links to, and the domains whose home page redirects or links to it; on the max
+	// tier the other domains on its first IPv4 address and the company IP Company names by it. An
 	// internationalized name is answered under its punycode spelling.
 	//
 	// Corresponds with GET /domain/{domain} (the `LookupDomain` operationId).
@@ -3099,9 +3112,9 @@ func (c *Client) LookupBatch(ctx context.Context, body LookupBatchJSONRequestBod
 // Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
 // is registered and which DNS record types it has; from the starter tier the records themselves, up to
 // 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
-// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
-// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
-// home page redirects or links to it; on the max tier the company IP Company names by it. An
+// the network announcing each address, the domains naming it their nameserver or mail server, what its home
+// page says of itself and links to, and the domains whose home page redirects or links to it; on the max
+// tier the other domains on its first IPv4 address and the company IP Company names by it. An
 // internationalized name is answered under its punycode spelling.
 //
 // Corresponds with GET /domain/{domain} (the `LookupDomain` operationId).
@@ -4798,9 +4811,9 @@ type ClientWithResponsesInterface interface {
 	// Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
 	// is registered and which DNS record types it has; from the starter tier the records themselves, up to
 	// 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
-	// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
-	// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
-	// home page redirects or links to it; on the max tier the company IP Company names by it. An
+	// the network announcing each address, the domains naming it their nameserver or mail server, what its home
+	// page says of itself and links to, and the domains whose home page redirects or links to it; on the max
+	// tier the other domains on its first IPv4 address and the company IP Company names by it. An
 	// internationalized name is answered under its punycode spelling.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -6987,9 +7000,9 @@ func (c *ClientWithResponses) LookupBatchWithResponse(ctx context.Context, body 
 // Answers what InternetData knows about one domain from its latest snapshots: on every plan whether it
 // is registered and which DNS record types it has; from the starter tier the records themselves, up to
 // 100 a type, the organization's IP ranges and whether it is a disposable email domain; from the scale tier
-// the network announcing each address, the other domains on its first IPv4 address, the domains naming it
-// their nameserver or mail server, what its home page says of itself and links to, and the domains whose
-// home page redirects or links to it; on the max tier the company IP Company names by it. An
+// the network announcing each address, the domains naming it their nameserver or mail server, what its home
+// page says of itself and links to, and the domains whose home page redirects or links to it; on the max
+// tier the other domains on its first IPv4 address and the company IP Company names by it. An
 // internationalized name is answered under its punycode spelling.
 //
 // Returns a wrapper object for the known response body format(s).

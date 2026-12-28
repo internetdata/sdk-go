@@ -56,6 +56,8 @@ if bot := result.Bot; bot != nil && internetdata.BoolValue(result.IsBot) {
 
 `is_ispproxy` and `ispproxy` (`IsIspproxy` and `Ispproxy`) are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy.
 
+`resproxy` and `mobproxy` also say how the address matched, as `match` (`Match`): `address`, this address itself, or `block`, another address in its IPv6 /64. On a `block` match the other fields are that /64's. `dcproxy` never has it.
+
 `is_place` (`IsPlace`, on a paid plan) says whether the address's range serves a place, such as an airport, a hotel or a campus, and `place` (`Place`, on a paid plan that includes it) names it: its category, name, brand, city, region, country, IATA code and confidence, and its point where the plan includes it. `Latitude` and `Longitude` are `*float64`, as exact as `CoordPrecision` says (`place`, `address`, `postal_code` or `city`), and nil for a place that moves, never 0:
 
 ```go
