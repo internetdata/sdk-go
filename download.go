@@ -47,10 +47,14 @@ func (d *DatabaseAPI) downloadURL(
 		}
 		switch {
 		case res.StatusCode == http.StatusFound:
-			if location := res.Header.Get("Location"); location != "" {
-				return location, nil
+			location := res.Header.Get("Location")
+			if location == "" {
+				return "", unreadable(res.StatusCode, "redirect carried no Location header")
 			}
-			return "", unreadable(res.StatusCode, "redirect carried no Location header")
+			if !wholeURL(location) {
+				return "", unreadable(res.StatusCode, "redirect carried no whole http(s) URL in its Location header")
+			}
+			return location, nil
 		// The link answering in place of its redirect is something in the way,
 		// not the caller's mistake, so it is retried; through v2.6.0 it was a
 		// bad_request sent once.
@@ -59,6 +63,14 @@ func (d *DatabaseAPI) downloadURL(
 		}
 		return "", errorFromResponse(res.StatusCode, res.Header, body)
 	})
+}
+
+// wholeURL reports whether link names an http or https scheme and a host. A
+// relative or scheme-less one means something only to whoever resolves it, which
+// a caller handed the link cannot.
+func wholeURL(link string) bool {
+	parsed, err := url.Parse(link)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Hostname() != ""
 }
 
 // Download streams one database file into dst and returns the bytes written.

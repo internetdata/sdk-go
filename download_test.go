@@ -592,6 +592,49 @@ var _ interface {
 	DownloadBytes(ctx context.Context, id string, format Format) ([]byte, error)
 } = (*BuildDownloads)(nil)
 
+// A link is handed back only whole, its scheme and host named: anything else
+// means something only to whoever resolves it, which the caller handed the link
+// cannot. Refused as an empty Location is.
+func TestOnlyAWholeHTTPLinkIsHandedBack(t *testing.T) {
+	const signed = "?X-Amz-Signature=secretsignature"
+	ask := func(location string) (string, error, int) {
+		stub := newStub(map[string]stubRoute{
+			pathDownload: {status: http.StatusFound, headers: map[string]string{"Location": location}},
+		})
+		client := newTestClient(t, stub, WithRetries(1))
+		link, err := client.Database.DownloadURL(t.Context(), "bogon_ip_v1", FormatCSVGZ)
+		return link, err, stub.count()
+	}
+
+	for _, location := range []string{
+		"/dl/x" + signed, "//s3.example.test/x" + signed, "x" + signed, "dl/x" + signed, "http:x" + signed,
+		"https:/x" + signed, "https:///x" + signed, "http://:80/x" + signed, "ftp://s3.example.test/x" + signed,
+	} {
+		link, err, asked := ask(location)
+		var apiErr *Error
+		if link != "" || !errors.As(err, &apiErr) || apiErr.Kind != KindServerError ||
+			apiErr.StatusCode != http.StatusFound {
+			t.Errorf("%s: handed back %q and %v, want a server_error", location, link, err)
+			continue
+		}
+		if asked != 2 {
+			t.Errorf("%s: asked %d time(s), want it retried once", location, asked)
+		}
+		if said := chain(err); strings.Contains(said, "secretsignature") {
+			t.Errorf("%s: the error holds the link: %s", location, said)
+		}
+	}
+
+	for _, location := range []string{
+		"https://s3.example.test/x" + signed, "HTTP://s3.example.test:9000/x" + signed,
+		"http://[::1]:9000/x" + signed,
+	} {
+		if link, err, _ := ask(location); err != nil || link != location {
+			t.Errorf("%s: handed back %q and %v, want it as served", location, link, err)
+		}
+	}
+}
+
 // A download link's query is a signature, so no failure prints it, nor keeps it
 // in an error an app can unwrap: through v3.5.2 a refused connection printed the
 // whole link, and so did a Location net/http could not parse.
@@ -599,7 +642,6 @@ func TestAFailedDownloadNeverPrintsTheLink(t *testing.T) {
 	const signature = "secretsignature"
 	cases := map[string]string{
 		"refused":          "http://127.0.0.1:1/files/bogon_ip_v1.csv.gz?X-Amz-Signature=" + signature,
-		"unknown scheme":   "ftp://s3.example.test/files/x?X-Amz-Signature=" + signature,
 		"unparseable":      "http://[bad/files/x?X-Amz-Signature=" + signature,
 		"unparseable path": "http://127.0.0.1:1/%zz?X-Amz-Signature=" + signature,
 	}
