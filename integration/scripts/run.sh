@@ -88,8 +88,8 @@ function publishedVersions() {
             return 1
         fi
         versions=""
-    elif [ -z "${versions// /}" ] && ! proxyListsNothingElse ; then
-        echo "==> FAILED: the module proxy answered with no list of versions of ${MODULE}" >&2
+    elif [ -z "${versions// /}" ] && ! proxyServesNothingToTest ; then
+        echo "==> FAILED: go read no versions of ${MODULE}, and the module proxy's list does not bear that out" >&2
         rm -rf "$probe"
         return 1
     fi
@@ -97,17 +97,23 @@ function publishedVersions() {
     echo "$versions" | tr -s ' ' | sed 's/ $//'
 }
 
-# Whether the proxy has no list of the module's versions, as for a major nobody has
-# tagged yet, or one holding nothing but versions. A block or maintenance page
-# answers 200 too, and `go list` reads one as no versions at all.
-function proxyListsNothingElse() {
-    local answer
+# Whether the proxy has no release to test: no list of the module at all, as for a
+# major nobody has tagged yet, or a list of versions all older than go.mod requires.
+# A block or maintenance page answers 200 too, and `go list` reads one as no
+# versions at all, so a list that does hold a newer one was not what `go` was given.
+function proxyServesNothingToTest() {
+    local answer newest
     answer="$(curl -sL -w '\n%{http_code}' --max-time 60 "$(listURL)")" || return 1
     case "${answer##*$'\n'}" in
         404 | 410) return 0 ;;
-        200) ! grep -qvE '^(v[0-9]+\.[0-9]+\.[0-9]+.*)?$' <<< "${answer%$'\n'*}" ;;
+        200) answer="${answer%$'\n'*}" ;;
         *) return 1 ;;
     esac
+    if grep -qvE '^(v[0-9]+\.[0-9]+\.[0-9]+.*)?$' <<< "$answer" ; then
+        return 1
+    fi
+    newest="$(sort -V <<< "$answer" | tail -1)"
+    [ -z "$newest" ] || [ "$(newerOf "$(requiredVersion)" "$newest")" != "$newest" ]
 }
 
 # What the first proxy GOPROXY names, or the public one where it names none,
