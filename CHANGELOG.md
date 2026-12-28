@@ -2,6 +2,22 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.8.0 - 2026-12-28
+
+### Features
+
+- Take API spec 2026.12.27.2: how a proxy address matched ([`e1c2b18`](https://github.com/internetdata/sdk-go/commit/e1c2b18384e700cd0b7c6c6720882cb2fd471538))
+
+### Fixes
+
+- Middleware: recognize five more crawlers ([`c2dcee9`](https://github.com/internetdata/sdk-go/commit/c2dcee9cb81fe6864b5aac86683a7b9dbc41f503))
+- Keep over-long batch lines from failing the addresses sent with them ([`d391275`](https://github.com/internetdata/sdk-go/commit/d3912754146c7c88c3ca6f07cd64199395175430))
+- Send the API key to no other origin on a redirect ([`70a40a4`](https://github.com/internetdata/sdk-go/commit/70a40a45670c67202d074b7a29b110f2ee242a70))
+- Refuse a base URL with an @ after its host ([`51c74b0`](https://github.com/internetdata/sdk-go/commit/51c74b085f5f4de1f8c4ee883980ca1da0be1a26))
+- Keep a base URL's login off the sign-in host ([`a597ec4`](https://github.com/internetdata/sdk-go/commit/a597ec43c26a1eaec55327ee4bab9fe67509f52b))
+- Hand back a download link only when it is a whole URL ([`af6d988`](https://github.com/internetdata/sdk-go/commit/af6d988442d936074c76dfd8b3378e085779be11))
+- Send no token or code to another origin on a redirect ([`02a7a4d`](https://github.com/internetdata/sdk-go/commit/02a7a4dc320e3f24669f8a274e91b2d2d8c1318a))
+
 ## 3.7.1 - 2026-12-27
 
 ### Fixes
