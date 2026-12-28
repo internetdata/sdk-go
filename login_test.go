@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -89,6 +89,11 @@ func TestARefusedBaseURLDoesNotRepeatItsLogin(t *testing.T) {
 		"https://alice:s3cretpw/x@api.example.test",
 		"//alice:s3cretpw@api.example.test",
 		"https://alice:s3cretpw",
+		// An unencoded /, ? or # ends the host early, and the rest reads as a path.
+		"https://alice:12/s3cretpw@api.example.test",
+		"https://s3crettoken/x@api.example.test",
+		"https://alice:12?s3cretpw@api.example.test",
+		"https://alice:12#s3cretpw@api.example.test",
 	} {
 		_, err := New(WithBaseURL(base))
 		if err == nil {
@@ -99,76 +104,21 @@ func TestARefusedBaseURLDoesNotRepeatItsLogin(t *testing.T) {
 	}
 }
 
-// A password holding a raw / is read as a port and a path, and the URL is
-// accepted, since an @ in a path is legitimate. Requests and AuthorizationURL go
-// where it says; an error and a printed client hide the path up to its @.
-func TestAnAtInTheBaseURLsPathIsSentAndNotPrinted(t *testing.T) {
-	var mu sync.Mutex
-	var asked []string
+// A literal @ in a path is written %40, and such a base URL is sent as given.
+func TestAnEncodedAtInTheBaseURLsPathIsSent(t *testing.T) {
+	var asked atomic.Value
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		asked = append(asked, r.URL.Path)
+		asked.Store(r.URL.EscapedPath())
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	t.Cleanup(origin.Close)
-
-	// The stub's host and port stand for the user name and the password's first digits.
-	const rest = "/s3cret/more@pw@api.example.test"
-	client, err := New(WithBaseURL(origin.URL+rest), WithRetries(0))
+	client, err := New(WithBaseURL(origin.URL+"/team%40one"), WithRetries(0))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	_, _ = client.Lookup(t.Context(), "1.1.1.1")
-	_, _ = client.Oauth.Metadata(t.Context())
-	want := []string{rest + "/1.1.1.1", rest + "/.well-known/oauth-authorization-server"}
-	mu.Lock()
-	defer mu.Unlock()
-	if !slices.Equal(asked, want) {
-		t.Errorf("asked for %q, want %q", asked, want)
-	}
-	link, err := client.Oauth.AuthorizationURL("id", "https://app.example/cb", "challenge", AuthorizationURLOptions{})
-	if err != nil || !strings.HasPrefix(link, origin.URL+rest+"/oauth/authorize?") {
-		t.Errorf("AuthorizationURL = %q, %v, want it under the base URL as given", link, err)
-	}
-	printed := fmt.Sprintf("%v %+v %#v %v %+v %#v %v %+v %#v", client, client, client, client.Oauth, client.Oauth,
-		client.Oauth, *client.Oauth, *client.Oauth, *client.Oauth)
-	assertNoLogin(t, "a printed client", printed)
-
-	// Nothing listens: the transport's own error names the request.
-	closed, err := New(WithBaseURL("http://127.0.0.1:1"+rest), WithRetries(0))
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	calls := map[string]func(context.Context) error{
-		"Lookup":       func(ctx context.Context) error { _, err := closed.Lookup(ctx, "1.1.1.1"); return err },
-		"MyIP":         func(ctx context.Context) error { _, err := closed.MyIP(ctx); return err },
-		"LookupASN":    func(ctx context.Context) error { _, err := closed.LookupASN(ctx, 13335); return err },
-		"LookupDomain": func(ctx context.Context) error { _, err := closed.LookupDomain(ctx, "a.test"); return err },
-		"LookupBatch": func(ctx context.Context) error {
-			answers, err := closed.LookupBatch(ctx, []string{"1.1.1.1"})
-			return errors.Join(err, answers["1.1.1.1"].Err)
-		},
-		"MyEntitlement": func(ctx context.Context) error { _, err := closed.MyEntitlement(ctx); return err },
-		"List":          func(ctx context.Context) error { _, err := closed.Database.List(ctx); return err },
-		"Metadata":      func(ctx context.Context) error { _, err := closed.Oauth.Metadata(ctx); return err },
-		"Revoke":        func(ctx context.Context) error { return closed.Oauth.Revoke(ctx, "id", "token") },
-		"DownloadFile": func(ctx context.Context) error {
-			_, err := closed.Database.DownloadFile(ctx, "bogon_ip_v1", FormatCSVGZ, t.TempDir()+"/x")
-			return err
-		},
-	}
-	for name, call := range calls {
-		err := call(t.Context())
-		if err == nil {
-			t.Fatalf("%s: answered", name)
-		}
-		assertNoLogin(t, name, chain(err))
-	}
-	// What follows the @ still says which request failed.
-	_, err = closed.Lookup(t.Context(), "1.1.1.1")
-	if err == nil || !strings.Contains(err.Error(), "@api.example.test/1.1.1.1") {
-		t.Errorf("Lookup = %v, want it to name the request after the @", err)
+	if got := asked.Load(); got != "/team%40one/1.1.1.1" {
+		t.Errorf("asked for %v, want it under the base URL as given", got)
 	}
 }
 

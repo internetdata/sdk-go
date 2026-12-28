@@ -118,7 +118,7 @@ func New(opts ...Option) (*Client, error) {
 	client := &Client{
 		Database: &DatabaseAPI{api: inner, transfer: untimed(httpClient), retries: cfg.retries},
 		Oauth: &OauthAPI{
-			api: keyless, baseURL: ptr(withoutLogin(issuer)), retries: cfg.retries, sleep: sleep, now: time.Now,
+			api: keyless, baseURL: withoutLogin(issuer), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
 		api:         inner,
 		concurrency: cfg.concurrency,
@@ -693,9 +693,9 @@ func WithAPIKey(key string) Option {
 //
 // A user and password in it (https://user:password@host) are sent as Basic
 // auth on a request that carries no API key, and are left out of errors and of
-// AuthorizationURL. Percent-encode a / in the password: a raw one is read as a
-// port and a path, which errors and a printed client hide up to its @, but
-// AuthorizationURL, a link that has to work, holds.
+// AuthorizationURL. Percent-encode a /, ? or # in them: a raw one ends the host
+// there, so New refuses any bare @ after the host, and a literal one in a path is
+// written %40.
 //
 // Client.Oauth signs in at the apex rather than the API's host, since that is
 // whose issuer it is: api. is dropped from the host and api-<env>. becomes
@@ -705,9 +705,13 @@ func WithBaseURL(rawURL string) Option {
 		parsed, err := url.Parse(rawURL)
 		// Neither the URL nor what the parser says of it, which quotes parts of
 		// it, is repeated: a password can show in either, with or without an @.
-		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-			return errors.New("the base url needs a scheme, a host, a port that is a number and any user " +
-				"and password percent-encoded (it is not repeated, since it may hold them)")
+		// An @ past the host is what an unencoded /, ? or # in one leaves: the
+		// host ends there, and requests would go to the user name.
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" ||
+			strings.Contains(parsed.EscapedPath()+parsed.RawQuery+parsed.EscapedFragment(), "@") {
+			return errors.New("the base url needs a scheme, a host, a port that is a number, any user and " +
+				"password percent-encoded and no bare @ after the host (it is not repeated, since it may " +
+				"hold them)")
 		}
 		// Every path appended starts with a slash, and a second one is another
 		// path, which the API answers with a redirect this client never follows.
@@ -959,12 +963,7 @@ func (t timedDoer) Do(req *http.Request) (*http.Response, error) {
 		timed.Timeout = timeout
 		client = &timed
 	}
-	res, err := client.Do(req)
-	var named *url.Error
-	if errors.As(err, &named) {
-		named.URL = withoutPathLogin(named.URL)
-	}
-	return res, err
+	return client.Do(req)
 }
 
 // A login in the base URL is sent as net/http would send it, as Basic auth
@@ -991,22 +990,6 @@ func withoutLogin(baseURL string) string {
 		return baseURL
 	}
 	parsed.User = nil
-	return parsed.String()
-}
-
-// withoutPathLogin is a URL with its path hidden up to its last @, for an
-// error: a password holding a raw / reads as a port and then a path, and such a
-// base URL is accepted, since an @ in a path is legitimate.
-func withoutPathLogin(rawURL string) string {
-	parsed, err := url.Parse(rawURL)
-	if err != nil {
-		return rawURL
-	}
-	at := strings.LastIndex(parsed.Path, "@")
-	if at < 0 {
-		return rawURL
-	}
-	parsed.Path, parsed.RawPath = "/..."+parsed.Path[at:], ""
 	return parsed.String()
 }
 

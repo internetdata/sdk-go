@@ -32,10 +32,8 @@ import (
 // client's API key, and none needs one.
 type OauthAPI struct {
 	// A second generated client, built without the API key's request editor.
-	api *api.ClientWithResponses
-	// A pointer, so a printed client shows none of it: AuthorizationURL needs it
-	// whole, a password a raw / left in its path included.
-	baseURL *string
+	api     *api.ClientWithResponses
+	baseURL string
 	retries int
 	// Seams for the poll's wait and its deadline, replaced together in tests.
 	sleep func(context.Context, time.Duration) error
@@ -147,7 +145,7 @@ func (o *OauthAPI) AuthorizationURL(
 		}
 		query = append(query, name+"="+percentEncode(value))
 	}
-	return *o.baseURL + "/oauth/authorize?" + strings.Join(query, "&"), nil
+	return o.baseURL + "/oauth/authorize?" + strings.Join(query, "&"), nil
 }
 
 // CreatePkce makes a fresh PKCE pair for one sign-in, from 32 bytes of the
