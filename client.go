@@ -699,7 +699,8 @@ func WithAPIKey(key string) Option {
 //
 // Client.Oauth signs in at the apex rather than the API's host, since that is
 // whose issuer it is: api. is dropped from the host and api-<env>. becomes
-// <env>.; any other base URL is used as given.
+// <env>.; any other base URL is used as given. A login in the base URL does not
+// go to a host that rewrite names.
 func WithBaseURL(rawURL string) Option {
 	return func(c *config) error {
 		parsed, err := url.Parse(rawURL)
@@ -1046,6 +1047,7 @@ func untimed(client *http.Client) *http.Client {
 // apexOf is the authorization server's base URL for an API base URL: its host
 // with api. dropped, or api-<env>. turned into <env>., and any other as given.
 // The API host answers no OAuth path at all, so the issuer is reached there.
+// That is another host, so it gets none of the base URL's login.
 func apexOf(baseURL string) string {
 	parsed, err := url.Parse(baseURL)
 	if err != nil {
@@ -1063,6 +1065,7 @@ func apexOf(baseURL string) string {
 	default:
 		return baseURL
 	}
+	parsed.User = nil
 	return parsed.String()
 }
 

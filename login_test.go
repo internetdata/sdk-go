@@ -200,3 +200,63 @@ func TestALoginIsNotSentToAnotherOriginByARedirect(t *testing.T) {
 		t.Error("a redirect on the same origin carried no login")
 	}
 }
+
+// Client.Oauth signs in at the apex, another host than the base URL names, so
+// the base URL's login stays behind.
+func TestALoginIsNotSentToTheSignInHost(t *testing.T) {
+	for _, hosts := range [][2]string{
+		{"api.example.test", "example.test"},
+		{"api-eu.example.test", "eu.example.test"},
+	} {
+		transport := &hostsAsked{}
+		client, err := New(WithBaseURL("https://alice:s3cretpw@"+hosts[0]), WithRetries(0),
+			WithHTTPClient(&http.Client{Transport: transport}))
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		_, _ = client.Lookup(t.Context(), "1.1.1.1")
+		oauth := client.Oauth
+		_, metadata := oauth.Metadata(t.Context())
+		_, device := oauth.DeviceAuthorization(t.Context(), "id", DeviceAuthorizationOptions{})
+		_, deviceCode := oauth.ExchangeDeviceCode(t.Context(), "id", "code")
+		_, refresh := oauth.ExchangeRefreshToken(t.Context(), "id", "token")
+		_, code := oauth.ExchangeAuthorizationCode(t.Context(), "id", "code", "verifier", "https://app.example/cb")
+		revoke := oauth.Revoke(t.Context(), "id", "token")
+		_, register := oauth.Register(t.Context(), []string{"https://app.example/cb"}, RegisterOptions{})
+		for _, err := range []error{metadata, device, deviceCode, refresh, code, revoke, register} {
+			if err == nil {
+				t.Fatal("the stub refuses every call")
+			}
+			assertNoLogin(t, "an OAuth error", chain(err))
+		}
+		link, err := oauth.AuthorizationURL("id", "https://app.example/cb", "challenge", AuthorizationURLOptions{})
+		if err != nil {
+			t.Fatalf("AuthorizationURL: %v", err)
+		}
+		if want := "https://" + hosts[1] + "/oauth/authorize?"; !strings.HasPrefix(link, want) {
+			t.Errorf("AuthorizationURL = %q, want it to start %q", link, want)
+		}
+
+		if len(transport.asked) != 8 || transport.asked[0] != hosts[0]+" Basic" {
+			t.Fatalf("asked %q, want the lookup with its login and seven OAuth calls", transport.asked)
+		}
+		for _, asked := range transport.asked[1:] {
+			if asked != hosts[1]+" " {
+				t.Errorf("asked %q, want %s with no Authorization", asked, hosts[1])
+			}
+		}
+	}
+}
+
+// hostsAsked refuses every request, noting its host and the kind of
+// Authorization it carried.
+type hostsAsked struct{ asked []string }
+
+func (h *hostsAsked) RoundTrip(req *http.Request) (*http.Response, error) {
+	kind, _, _ := strings.Cut(req.Header.Get("Authorization"), " ")
+	h.asked = append(h.asked, req.URL.Host+" "+kind)
+	return &http.Response{
+		StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("{}")),
+		Request: req,
+	}, nil
+}
