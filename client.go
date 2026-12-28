@@ -1019,10 +1019,14 @@ func redirectControlled(client *http.Client) *http.Client {
 			return http.ErrUseLastResponse
 		}
 		// The key, or a base URL's login, goes to no other origin: net/http
-		// copies its header to a subdomain, another port or plain http. A move
-		// from http to https on the same host keeps it.
-		if req.URL.Host != via[0].URL.Host || via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		// copies its header to a subdomain, another port or plain http. Nor does
+		// a body, an OAuth form's tokens and codes among them, which net/http
+		// sends again on a 307 or 308: that redirect is not followed.
+		if !sameOrigin(via[0].URL, req.URL) {
 			req.Header.Del("Authorization")
+			if req.Body != nil && req.Body != http.NoBody {
+				return http.ErrUseLastResponse
+			}
 		}
 		if inner != nil {
 			return inner(req, via)
@@ -1033,6 +1037,27 @@ func redirectControlled(client *http.Client) *http.Client {
 		return nil
 	}
 	return &controlled
+}
+
+// sameOrigin reports whether a redirect stays with the server it left: the same
+// host and port, letter case and a port written out aside, and never from https
+// to anything else. A move from http to https on their own ports is one too.
+func sameOrigin(from, to *url.URL) bool {
+	if !strings.EqualFold(from.Hostname(), to.Hostname()) || from.Scheme == "https" && to.Scheme != "https" {
+		return false
+	}
+	left, right := portOf(from), portOf(to)
+	return left == right || from.Scheme == "http" && to.Scheme == "https" && left == "80" && right == "443"
+}
+
+func portOf(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // A database transfer runs on the same transport but no whole-request Timeout,
