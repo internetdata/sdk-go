@@ -36,7 +36,9 @@ const maxAgentBytes = 1024
 // RequestView is enough of an incoming request for a selector to work with,
 // whatever framework it came from. An adapter supplies one of these per request.
 type RequestView struct {
-	// Header returns a request header by name, case-insensitively.
+	// Header returns a request header by name, case-insensitively, with every
+	// line of a repeated one joined by commas: XFF counts from the right, and
+	// the first line alone may be the visitor's own.
 	Header func(name string) string
 	// FrameworkIP returns the framework's own client-address accessor,
 	// whatever that resolves to here.
