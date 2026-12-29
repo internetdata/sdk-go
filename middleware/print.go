@@ -24,14 +24,22 @@ func (o Options[Req]) Format(state fmt.State, verb rune) {
 	_, _ = fmt.Fprintf(state, fmt.FormatString(state, verb), shown)
 }
 
-// withoutLogin is a base URL that can be printed. One with an @ that does not
-// read as a user and password may still hold one, so none of it is.
+// withoutLogin is a base URL that can be printed. One the client would refuse
+// may hold a password with no @ in sight, its host left off, and one with an @
+// that does not read as a user and password may still hold one, so none of
+// either is printed.
 func withoutLogin(baseURL string) string {
+	if baseURL == "" {
+		return ""
+	}
+	parsed, err := url.Parse(baseURL)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return hidden
+	}
 	if !strings.Contains(baseURL, "@") {
 		return baseURL
 	}
-	parsed, err := url.Parse(baseURL)
-	if err != nil || parsed.User == nil {
+	if parsed.User == nil {
 		return hidden
 	}
 	parsed.User = nil

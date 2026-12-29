@@ -23,6 +23,8 @@ func TestPrintedOptionsHoldNoKeyAndNoLogin(t *testing.T) {
 		"https://alice:s3cretpw@bad host",
 		"https://alice:p@s3cret/pw@api.example.test", "https://alice:p@s3cret?pw@api.example.test",
 		"https://alice:p@s3cret#pw@api.example.test",
+		// A password with no @ in sight: the host left off, or the @ encoded.
+		"https://alice:s3cretpw", "https://alice:s3cretpw%40api.example.test",
 	} {
 		options := middleware.Options[string]{APIKey: "s3cretkey", BaseURL: base, Timeout: 3 * time.Second}
 		var logged bytes.Buffer
