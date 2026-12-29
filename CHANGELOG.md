@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.9.0 - 2026-12-29
+
+### Fixes
+
+- Middleware: recognize three more crawlers ([`63d3386`](https://github.com/internetdata/sdk-go/commit/63d3386edcc2f11f3ac1fc2ac8c7b769f79fa131))
+- Middleware: look up an address a proxy wrote with its port ([`4aecfea`](https://github.com/internetdata/sdk-go/commit/4aecfeaff8f4fedb6f09f13bc562ca802d3df363))
+- Middleware: hide the API key when its options are printed ([`16fe637`](https://github.com/internetdata/sdk-go/commit/16fe6372695902b52fc26dd4c8ce2867899b5c31))
+
 ## 3.8.0 - 2026-12-28
 
 ### Features
