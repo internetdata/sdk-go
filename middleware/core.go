@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -52,7 +54,8 @@ type IPSelector[Req any] func(request Req) string
 // Lookup is what a middleware attached to the request, whether or not it
 // succeeded.
 type Lookup struct {
-	// IP is the address that was classified, as the selector resolved it.
+	// IP is the address that was classified, as the selector resolved it,
+	// without the port or brackets a proxy wrote it with.
 	IP string
 	// Result is the answer. Nil when the lookup failed.
 	Result *internetdata.Result
@@ -251,7 +254,9 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	if c.skip != nil && c.skip(request) {
 		return nil, nil
 	}
-	ip := strings.TrimSpace(c.selector(request))
+	// Here rather than in a selector, so that the framework's accessor and a
+	// caller's own selector are covered too.
+	ip := bareAddress(strings.TrimSpace(c.selector(request)))
 	if ip == "" {
 		c.warnOnce("no-address", "could not resolve a client address from this request; pass an IPSelector "+
 			"that knows where yours comes from")
@@ -312,6 +317,38 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		Blocked:       len(c.condition) > 0 && !verified && Matches(c.condition, result),
 		AgentWithheld: claim.withheld,
 	}, nil
+}
+
+// An address with its port, or an IPv6 one in brackets with or without.
+var addressAndPort = regexp.MustCompile(`^(?:\[([^\]]*)\](?::[0-9]{1,5})?|([0-9.]+):[0-9]{1,5})$`)
+
+// No address with its brackets, zone and port is as long as this. A visitor can
+// write megabytes, so a longer text is left as it stands, unread.
+const maxAddressBytes = 100
+
+// bareAddress is what a selector answered without the port and brackets a proxy
+// wrote an address with: 45.83.91.1:51234 is 45.83.91.1, and [2001:db8::1]:443
+// is 2001:db8::1. Anything else stands as it is, a bare IPv6 address included,
+// whose last group can look like a port.
+func bareAddress(text string) string {
+	if len(text) > maxAddressBytes {
+		return text
+	}
+	parts := addressAndPort.FindStringSubmatch(text)
+	if parts == nil {
+		return text
+	}
+	bracketed, dotted := parts[1], parts[2]
+	address, err := netip.ParseAddr(bracketed + dotted)
+	// Brackets hold IPv6 alone, and a port follows a bare IPv4 address alone.
+	if err != nil || address.Is4() != (dotted != "") {
+		return text
+	}
+	// A mapped address is the IPv4 one it carries, which is what is looked up.
+	if address.Is4In6() {
+		return address.Unmap().String()
+	}
+	return bracketed + dotted
 }
 
 // logFailure is the only signal a site that fails open gets that its requests are
