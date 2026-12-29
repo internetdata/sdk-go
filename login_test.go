@@ -134,8 +134,9 @@ func TestCorpusABaseURLWithARawLoginIsRefused(t *testing.T) {
 			t.Errorf("New(%q) built a client (%s)", base, c.Why)
 			continue
 		}
+		// The message alone: %#v adds heap addresses, whose digits can spell a part.
 		for _, part := range []string{"https", "alice", "123", "456", "12/3", "api.", ".io", "/v1"} {
-			if strings.Contains(chain(err), part) {
+			if strings.Contains(err.Error(), part) {
 				t.Errorf("New(%q) said %q, which holds %q of the URL", base, err, part)
 			}
 		}
