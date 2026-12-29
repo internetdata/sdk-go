@@ -5,12 +5,14 @@ package internetdata
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -102,6 +104,46 @@ func TestARefusedBaseURLDoesNotRepeatItsLogin(t *testing.T) {
 			continue
 		}
 		assertNoLogin(t, base, chain(err))
+	}
+}
+
+// The shared corpus's baseUrlLogin: a password holding a raw /, ? or # ends the
+// host early, so the key would be sent to the host the user name spells.
+func TestCorpusABaseURLWithARawLoginIsRefused(t *testing.T) {
+	raw, err := os.ReadFile("testdata/testdata.json")
+	if err != nil {
+		t.Fatalf("reading the corpus: %v", err)
+	}
+	var data struct {
+		BaseURLLogin struct {
+			Why      string   `json:"why"`
+			Refused  []string `json:"refused"`
+			Accepted []string `json:"accepted"`
+		} `json:"baseUrlLogin"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatalf("parsing the corpus: %v", err)
+	}
+	c := data.BaseURLLogin
+	if len(c.Refused) == 0 || len(c.Accepted) == 0 {
+		t.Fatalf("the corpus carries %+v, want URLs refused and accepted", c)
+	}
+	for _, base := range c.Refused {
+		client, err := New(WithAPIKey("key"), WithBaseURL(base))
+		if err == nil || client != nil {
+			t.Errorf("New(%q) built a client (%s)", base, c.Why)
+			continue
+		}
+		for _, part := range []string{"https", "alice", "123", "456", "12/3", "api.", ".io", "/v1"} {
+			if strings.Contains(chain(err), part) {
+				t.Errorf("New(%q) said %q, which holds %q of the URL", base, err, part)
+			}
+		}
+	}
+	for _, base := range c.Accepted {
+		if _, err := New(WithBaseURL(base)); err != nil {
+			t.Errorf("New(%q) = %v, want a client", base, err)
+		}
 	}
 }
 
