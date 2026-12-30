@@ -2,6 +2,22 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.10.0 - 2026-12-30
+
+### Features
+
+- Take the published spec of 2026-12-29: new words for a low ISP proxy confidence ([`abd71c7`](https://github.com/internetdata/sdk-go/commit/abd71c71fb089d4625561752fd9ecc727a209631))
+- Add database delivery calls: send each new build to a webhook or your storage ([`f3e60b9`](https://github.com/internetdata/sdk-go/commit/f3e60b9860de6b17d0552afb4d519f0487b7c808))
+- Add usage calls: request counts, top values and usage alerts ([`be86f39`](https://github.com/internetdata/sdk-go/commit/be86f396296ae956d0d29952f7f8b393d21548bc))
+- Add API key calls: make a narrower key, and rotate or revoke the one in use ([`9b37287`](https://github.com/internetdata/sdk-go/commit/9b37287fa12e8c8f706c5881af3d1c9219174182))
+- Add the plans call: the plans on sale, each price with a link to pay ([`d768efe`](https://github.com/internetdata/sdk-go/commit/d768efec26ad83edf558884d735235dd1e049205))
+
+### Fixes
+
+- Middleware: recognize more crawlers ([`ad50d45`](https://github.com/internetdata/sdk-go/commit/ad50d456c107140be3b9b1220703cb140312a14e))
+- Middleware: hide a base URL holding %40 when options are printed ([`aada918`](https://github.com/internetdata/sdk-go/commit/aada91843624e79f9e8d44a8b7a60d4e4d3c552a))
+- Do not follow a redirect that would turn a write into a read ([`8048706`](https://github.com/internetdata/sdk-go/commit/804870650603203c59cbbbc9791a80272299c116))
+
 ## 3.9.0 - 2026-12-29
 
 ### Fixes
