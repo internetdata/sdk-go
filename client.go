@@ -11,8 +11,9 @@
 // never runs on without the fields it was built on. A batch needs a paid plan,
 // and Client.Database a key carrying the db.download scope.
 //
-// Client.Delivery, Client.Usage and Client.APIKeys manage the account with
-// the same key: database delivery, request counts and alerts, and narrower keys.
+// Client.Delivery, Client.Usage, Client.APIKeys and Client.Billing manage the
+// account with the same key: database delivery, request counts and alerts,
+// narrower keys, and the plans.
 package internetdata
 
 import (
@@ -81,6 +82,8 @@ type Client struct {
 	Usage *UsageAPI
 	// APIKeys makes narrower keys and replaces or ends the one in use.
 	APIKeys *APIKeysAPI
+	// Billing is the plans on sale.
+	Billing *BillingAPI
 
 	api   *api.ClientWithResponses
 	cache *answerCache
@@ -130,6 +133,7 @@ func New(opts ...Option) (*Client, error) {
 		Delivery: &DeliveryAPI{api: inner, retries: cfg.retries, timeout: httpClient.Timeout},
 		Usage:    &UsageAPI{api: inner, retries: cfg.retries},
 		APIKeys:  &APIKeysAPI{api: inner},
+		Billing:  &BillingAPI{api: inner, retries: cfg.retries},
 		Oauth: &OauthAPI{
 			api: keyless, baseURL: withoutLogin(issuer), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
