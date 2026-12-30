@@ -226,7 +226,7 @@ if errors.As(err, &apiErr) {
 }
 ```
 
-`Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A lookup's `Message` is the API's explanation. A database call's is its `rc`, which is what separates two refusals that share a status: `NOT_LICENSED` means buy it, `LICENSE_EXPIRED` means renew it, and `IP_NOT_ALLOWED` means the call came from an address the key or its organization does not allow, and all three are `403`.
+`Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A lookup's `Message` is the API's explanation. A database call's is its `rc`, which is what separates two refusals that share a status: `NOT_LICENSED` means buy it, `LICENSE_EXPIRED` means renew it, and `IP_NOT_ALLOWED` means the call came from an address the key or its organization does not allow, and all three are `403`. An [account call](#your-account-by-api-key)'s is its `rc` too, with the details beside it.
 
 Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying later works; one without it is `quota_exceeded`: a spent quota, the organization's (or a paid key's overage cap) or, with no key, the address's own, and it lasts until the quota resets. The library retries rate limits for you, but never `quota_exceeded`. An answer whose `cap_reached` is `true` (none today) raises `quota_exceeded` too, with status 200 and the answer in a `*internetdata.CappedError`: [above](#when-your-quota-is-spent).
 
@@ -401,6 +401,72 @@ internetdata.BoolValue(result.IsVpn)        // when you only want the flag
 result.IsVpn == nil                         // in the basics: not in this answer
 result.Company == nil                       // the company is a paid plan's, and absent on one without it
 ```
+
+## Your account, by API key
+
+The same key manages your account. Tick the right a call needs on the key in the console:
+
+| Accessor | What it does | Right |
+|---|---|---|
+| `client.Delivery` | has each new build delivered to a webhook or to storage of yours | `delivery.manage` (Manage database delivery) |
+| `client.Usage` | counts your requests, ranks their most frequent values and manages usage alerts | `usage.read` (See usage) to read, `alerts.manage` (Manage usage alerts) to change an alert |
+| `client.APIKeys` | makes a narrower key, and replaces or revokes the one in use | `apikeys.create` (Make narrower keys) |
+| `client.Billing` | lists the plans on sale, each price with a link where a person pays | any active key |
+
+Set up a webhook delivery: create it, test it, then activate it.
+
+```go
+made, err := client.Delivery.Create(ctx, internetdata.DeliveryCreateRequest{
+    Kind:   "webhook",
+    Name:   "new builds",
+    Config: map[string]any{"url": "https://example.com/hooks/builds"},
+    Files:  []internetdata.DeliveryFileChoice{{DatasetID: "bogon_ip_v1", Format: "csvgz"}},
+})
+if err != nil {
+    return err
+}
+// made.SigningSecret is what your endpoint verifies each event with.
+test, err := client.Delivery.Test(ctx, made.Destination.ID) // sends your endpoint a database.test event
+if err != nil {
+    return err
+}
+if test.OK {
+    _, err = client.Delivery.Activate(ctx, made.Destination.ID)
+}
+```
+
+A test that did not pass is an answer with `OK` false, and `Steps` says which check failed. A secret (`SigningSecret`, a request's `Secret` and `SASURL`, a new key's `Key`) is hidden when the value holding it is printed with `fmt`, and reads as usual from its field.
+
+Read your usage:
+
+```go
+usage, err := client.Usage.Series(ctx, internetdata.UsageQuery{Since: time.Now().AddDate(0, 0, -7)})
+if err != nil {
+    return err
+}
+fmt.Println(usage.Total, "requests since", usage.Since)
+
+top, err := client.Usage.Top(ctx, internetdata.UsageTopQuery{By: "status"})
+if err != nil {
+    return err
+}
+for _, row := range top.Rows {
+    fmt.Println(row.Value, row.Count)
+}
+```
+
+In a request, a field left at its zero value is not sent. `RetentionDays` and `Expires` also take null, which keeps every build and never expires: `internetdata.Set(30)` sends a value and `internetdata.Null[int]()` sends null.
+
+A refused call returns an `*internetdata.Error`. Its `Message` is the `rc`, its `Errors` names what was wrong (`url:BAD_URL`, `allowed_scopes:delivery.manage`), and `Limit` is set with `LIMIT_REACHED`:
+
+```go
+var apiErr *internetdata.Error
+if errors.As(err, &apiErr) {
+    fmt.Println(apiErr.Message, apiErr.Errors, apiErr.Limit)
+}
+```
+
+Only the calls that read are retried. Every other is sent once, so a create, test or rotation is never repeated behind your back. A `TOO_SOON` refusal is `rate_limited` with its wait in `RetryAfter`, and no call waits it out by itself.
 
 ## Other Libraries
 
