@@ -435,7 +435,7 @@ if test.OK {
 }
 ```
 
-A test that did not pass is an answer with `OK` false, and `Steps` says which check failed. A secret (`SigningSecret`, a request's `Secret` and `SASURL`, a new key's `Key`) is hidden when the value holding it is printed with `fmt`, and reads as usual from its field.
+A test that did not pass is an answer with `OK` false, and `Steps` says which check failed. A secret (`SigningSecret`, a request's `Secret` and `SASURL`, a new key's `Key`) is hidden when the value holding it is printed with `fmt`, and reads as usual from its field. `fmt` cannot hide one held in your own struct's unexported field, so don't print such a struct.
 
 Read your usage:
 

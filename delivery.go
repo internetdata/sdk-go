@@ -231,7 +231,8 @@ func (d *DeliveryAPI) RotateSecret(ctx context.Context, id string) (string, erro
 
 // DeliveryCreateRequest is the destination Create makes. Only Kind and Name are
 // required, and a member left at its zero value is not sent. Printing one hides
-// Secret and SASURL.
+// Secret and SASURL, but fmt cannot do so through an unexported field, so a
+// struct holding it in one still prints them.
 type DeliveryCreateRequest struct {
 	// Kind is webhook, s3, s3_compatible, gcs, azure_blob, sftp or ftps.
 	Kind string `json:"kind"`
@@ -266,7 +267,8 @@ func (r DeliveryCreateRequest) Format(state fmt.State, verb rune) {
 }
 
 // DeliveryUpdateRequest is what Update changes. A member left at its zero value
-// keeps its present value. Printing one hides Secret and SASURL.
+// keeps its present value. Printing one hides Secret and SASURL, as
+// DeliveryCreateRequest does and within the same limit.
 type DeliveryUpdateRequest struct {
 	Name string `json:"name,omitzero"`
 	// Config replaces the whole of the old location.
