@@ -1035,6 +1035,11 @@ func redirectControlled(client *http.Client) *http.Client {
 		if req.Context().Value(noRedirectKey{}) != nil {
 			return http.ErrUseLastResponse
 		}
+		// net/http follows a 301, 302 or 303 of a write as a GET with no body,
+		// whose 200 would pass for a write that never happened.
+		if req.Method != via[0].Method {
+			return http.ErrUseLastResponse
+		}
 		// The key, or a base URL's login, goes to no other origin: net/http
 		// copies its header to a subdomain, another port or plain http. Nor does
 		// a body, an OAuth form's tokens and codes among them, which net/http
