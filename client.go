@@ -11,7 +11,8 @@
 // never runs on without the fields it was built on. A batch needs a paid plan,
 // and Client.Database a key carrying the db.download scope.
 //
-// Client.Delivery manages database delivery with the same key.
+// Client.Delivery and Client.Usage manage the account with the same key:
+// database delivery, and request counts and alerts.
 package internetdata
 
 import (
@@ -76,6 +77,8 @@ type Client struct {
 	// Delivery has each new build of a database delivered, to a webhook or to
 	// storage of yours, for keys that carry the delivery.manage scope.
 	Delivery *DeliveryAPI
+	// Usage is the organization's request counts and usage alerts.
+	Usage *UsageAPI
 
 	api   *api.ClientWithResponses
 	cache *answerCache
@@ -123,6 +126,7 @@ func New(opts ...Option) (*Client, error) {
 	client := &Client{
 		Database: &DatabaseAPI{api: inner, transfer: untimed(httpClient), retries: cfg.retries},
 		Delivery: &DeliveryAPI{api: inner, retries: cfg.retries, timeout: httpClient.Timeout},
+		Usage:    &UsageAPI{api: inner, retries: cfg.retries},
 		Oauth: &OauthAPI{
 			api: keyless, baseURL: withoutLogin(issuer), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
