@@ -26,8 +26,9 @@ func (o Options[Req]) Format(state fmt.State, verb rune) {
 
 // withoutLogin is a base URL that can be printed. One the client would refuse
 // may hold a password with no @ in sight, its host left off, and one with an @
-// that does not read as a user and password may still hold one, so none of
-// either is printed.
+// or %40 that is not part of a user and password may still hold one, so none of
+// either is printed. A password of digits with the host left off reads as a
+// port, and prints.
 func withoutLogin(baseURL string) string {
 	if baseURL == "" {
 		return ""
@@ -36,7 +37,7 @@ func withoutLogin(baseURL string) string {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return hidden
 	}
-	if !strings.Contains(baseURL, "@") {
+	if !holdsAt(baseURL) {
 		return baseURL
 	}
 	if parsed.User == nil {
@@ -45,8 +46,12 @@ func withoutLogin(baseURL string) string {
 	parsed.User = nil
 	// A password with a bare @ and then a /, ? or # leaves the rest of itself
 	// after the host.
-	if shown := parsed.String(); !strings.Contains(shown, "@") {
+	if shown := parsed.String(); !holdsAt(shown) {
 		return shown
 	}
 	return hidden
+}
+
+func holdsAt(text string) bool {
+	return strings.Contains(text, "@") || strings.Contains(text, "%40")
 }
