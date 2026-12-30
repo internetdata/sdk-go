@@ -130,3 +130,35 @@ actions:
     update:
       deprecated: false
       description: "`true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.\n\nDeprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error."
+  # The account calls (spec 2026.12.29.6). Each ID is a string, as a database's
+  # is, so no caller needs a UUID type to pass one back, and a few members take
+  # the spelling or the width a Go caller expects.
+  - target: $.components.parameters.DeliveryDestinationIdParam.schema.format
+    remove: true
+  - target: $.components.parameters.UsageAlertIdParam.schema.format
+    remove: true
+  - target: $.components.schemas.DeliveryDestination.properties.id.format
+    remove: true
+  - target: $.components.schemas.DeliveryAttempt.properties.destination_id.format
+    remove: true
+  - target: $.components.schemas.UsageAlert.properties.id.format
+    remove: true
+  - target: $.components.schemas.AccountCreatedApikey.properties.id.format
+    remove: true
+  - target: $.components.schemas.AccountCreatedApikey.properties.allowed_cidrs
+    update:
+      x-go-name: AllowedCIDRs
+  - target: $.components.schemas.DeliveryFile.properties.sha256
+    update:
+      x-go-name: SHA256
+  - target: $.components.schemas.DeliveryTestResult.properties.ok
+    update:
+      x-go-name: OK
+  - target: $.components.schemas.DeliveryTestStep.properties.ok
+    update:
+      x-go-name: OK
+  - target: $.components.schemas.BillingPlan.properties.overage_cents_per_1000
+    update:
+      format: double
+  - target: $.components.schemas.Usage.properties.grain.enum
+    remove: true

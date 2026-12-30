@@ -660,11 +660,11 @@ func TestASeenDayKeptAStringIsHeldToAFullDate(t *testing.T) {
 			raw[member] = value
 			return raw
 		}
-		if _, ok := complete(typ, with("2026-11-23"), false); !ok {
+		if _, ok := complete(typ, with("2026-11-23"), false, false); !ok {
 			t.Errorf("%s.%s 2026-11-23 refused", schema, member)
 		}
 		for _, value := range bad {
-			if _, ok := complete(typ, with(value), false); ok {
+			if _, ok := complete(typ, with(value), false, false); ok {
 				t.Errorf("%s.%s %q read", schema, member, value)
 			}
 		}

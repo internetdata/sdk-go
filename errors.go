@@ -46,15 +46,27 @@ type Error struct {
 	// ask, or asked for no time at all. On a 429 the Kind tells a spent quota,
 	// which sends no Retry-After, from a rate limit.
 	RetryAfter time.Duration
+	// Errors is what an account call's refusal says is wrong, each a member and
+	// its code, such as url:BAD_URL. Nil on a lookup or database call's error.
+	Errors []string
+	// Limit is the most the organization may have, on an account call refused
+	// with LIMIT_REACHED, and otherwise 0.
+	Limit int
 
 	cause error
+	// held is a refusal no call waits out by itself, however short its wait.
+	held bool
 }
 
 func (e *Error) Error() string {
-	if e.StatusCode == 0 {
-		return fmt.Sprintf("internetdata: %s: %s", e.Kind, e.Message)
+	message := e.Message
+	if len(e.Errors) > 0 {
+		message += " (" + strings.Join(e.Errors, ", ") + ")"
 	}
-	return fmt.Sprintf("internetdata: %s (HTTP %d): %s", e.Kind, e.StatusCode, e.Message)
+	if e.StatusCode == 0 {
+		return fmt.Sprintf("internetdata: %s: %s", e.Kind, message)
+	}
+	return fmt.Sprintf("internetdata: %s (HTTP %d): %s", e.Kind, e.StatusCode, message)
 }
 
 // Retryable reports whether retrying this exact request could succeed.

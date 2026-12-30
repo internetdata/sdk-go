@@ -10,6 +10,8 @@
 // true (none does today) is returned as a CappedError holding it, so a program
 // never runs on without the fields it was built on. A batch needs a paid plan,
 // and Client.Database a key carrying the db.download scope.
+//
+// Client.Delivery manages database delivery with the same key.
 package internetdata
 
 import (
@@ -71,6 +73,9 @@ type Client struct {
 	// Oauth is the device sign-in, which hands a program one of a person's API
 	// keys. Its requests never carry this client's key.
 	Oauth *OauthAPI
+	// Delivery has each new build of a database delivered, to a webhook or to
+	// storage of yours, for keys that carry the delivery.manage scope.
+	Delivery *DeliveryAPI
 
 	api   *api.ClientWithResponses
 	cache *answerCache
@@ -117,6 +122,7 @@ func New(opts ...Option) (*Client, error) {
 
 	client := &Client{
 		Database: &DatabaseAPI{api: inner, transfer: untimed(httpClient), retries: cfg.retries},
+		Delivery: &DeliveryAPI{api: inner, retries: cfg.retries, timeout: httpClient.Timeout},
 		Oauth: &OauthAPI{
 			api: keyless, baseURL: withoutLogin(issuer), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
@@ -1106,7 +1112,7 @@ func withRetry[T any](ctx context.Context, retries int, attempt func() (T, error
 			return value, nil
 		}
 		var apiErr *Error
-		if remaining <= 0 || !errors.As(err, &apiErr) || !apiErr.Retryable() {
+		if remaining <= 0 || !errors.As(err, &apiErr) || !apiErr.Retryable() || apiErr.held {
 			return zero, err
 		}
 		wait := delay

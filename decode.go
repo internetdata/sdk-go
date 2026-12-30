@@ -75,13 +75,19 @@ func lookupResult(raw []byte) (*Result, bool) {
 // complete hands back, each date-time in the spelling time.Time
 // reads, so json.Number keeps every digit of a number on the way.
 func decodeComplete[T any](raw []byte) (*T, bool) {
+	return decodeStrict[T](raw, false)
+}
+
+// decodeComplete, and with every, each member without omitempty must be there,
+// a nullable one too.
+func decodeStrict[T any](raw []byte, every bool) (*T, bool) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&value) != nil || decoder.Decode(new(any)) != io.EOF {
 		return nil, false
 	}
-	value, ok := complete(reflect.TypeFor[T](), value, isLookupAnswer(reflect.TypeFor[T]()))
+	value, ok := complete(reflect.TypeFor[T](), value, isLookupAnswer(reflect.TypeFor[T]()), every)
 	if !ok {
 		return nil, false
 	}
@@ -190,13 +196,14 @@ func rfc3339(value string) (string, bool) {
 // does not allow to be null as neither a pointer nor omitempty, so that is the
 // rule: present, and not null. json.Unmarshal checks neither, and reads a
 // missing or null member as its zero value. noNull holds every member but
-// mayBeNull's to not being null.
-func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
+// mayBeNull's to not being null. every also requires a nullable member, which
+// is a pointer without omitempty, to be there.
+func complete(t reflect.Type, raw any, noNull, every bool) (any, bool) {
 	if raw == nil {
 		return raw, t.Kind() == reflect.Pointer || t.Kind() == reflect.Interface
 	}
 	if t.Kind() == reflect.Pointer {
-		return complete(t.Elem(), raw, noNull)
+		return complete(t.Elem(), raw, noNull, every)
 	}
 	if t == timeType {
 		value, ok := raw.(string)
@@ -221,7 +228,7 @@ func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
 				continue
 			}
 			value, present := object[name]
-			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty")
+			required := (every || field.Type.Kind() != reflect.Pointer) && !strings.Contains(options, "omitempty")
 			held := slices.Contains(heldRequired[t], name)
 			null := present && value == nil
 			if (required || held) && !present || null && (held || noNull && !slices.Contains(mayBeNull[t], name)) {
@@ -231,7 +238,7 @@ func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
 				return raw, false
 			}
 			if present {
-				if object[name], ok = complete(field.Type, value, noNull); !ok {
+				if object[name], ok = complete(field.Type, value, noNull, every); !ok {
 					return raw, false
 				}
 			}
@@ -242,7 +249,7 @@ func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
 			return raw, false
 		}
 		for i, item := range items {
-			if items[i], ok = complete(t.Elem(), item, noNull); !ok {
+			if items[i], ok = complete(t.Elem(), item, noNull, every); !ok {
 				return raw, false
 			}
 		}
@@ -252,7 +259,7 @@ func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
 			return raw, false
 		}
 		for key, entry := range entries {
-			if entries[key], ok = complete(t.Elem(), entry, noNull); !ok {
+			if entries[key], ok = complete(t.Elem(), entry, noNull, every); !ok {
 				return raw, false
 			}
 		}

@@ -10,12 +10,12 @@ output-options:
   name-normalizer: ToCamelCaseWithInitialisms
   overlay:
     path: overlay.yaml
-  # The lookups, Database v2, IAM and OAuth, never v1. v1 is a separate, legacy
+  # The lookups, Database v2, IAM, the account calls and OAuth, never v1. v1 is a separate, legacy
   # vocabulary on the same host: a different credential (`?apikey=<uuid>`), a
   # hardcoded customer list, and clients that do not follow redirects.
   # Generating it would put a second way to do everything into a library whose
-  # whole job is the current one. IAM is generated and left unwrapped, as in the
-  # VPNDetection SDK; only OAuth has a public accessor.
+  # whole job is the current one. Of IAM only the calls that make a narrower key
+  # and act on the calling key are wrapped, as Client.APIKeys.
   include-operation-ids:
     - lookupIp
     - lookupMyIp
@@ -36,6 +36,31 @@ output-options:
     - accountRotateApikey
     - accountRevokeApikey
     - accountRevealApikey
+    - accountRotateSelf
+    - accountRevokeSelf
+    - deliveryListDestinations
+    - deliveryCreateDestination
+    - deliveryGetDestination
+    - deliveryUpdateDestination
+    - deliveryDeleteDestination
+    - deliveryTestDestination
+    - deliveryActivateDestination
+    - deliveryPauseDestination
+    - deliveryResumeDestination
+    - deliveryDeliverNow
+    - deliveryDestinationHistory
+    - deliveryHistory
+    - deliveryWebhookAttempts
+    - deliveryResendWebhook
+    - deliveryRevealSecret
+    - deliveryRotateSecret
+    - usageSeries
+    - usageTop
+    - usageListAlerts
+    - usageCreateAlert
+    - usageUpdateAlert
+    - usageDeleteAlert
+    - billingPlans
     - oauthMetadata
     - oauthDeviceAuthorization
     - oauthAuthorize

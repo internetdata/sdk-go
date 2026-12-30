@@ -78,6 +78,72 @@ func (e DatabaseFormat) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryCreateRequestKind.
+const (
+	AzureBlob    DeliveryCreateRequestKind = "azure_blob"
+	Ftps         DeliveryCreateRequestKind = "ftps"
+	Gcs          DeliveryCreateRequestKind = "gcs"
+	S3           DeliveryCreateRequestKind = "s3"
+	S3Compatible DeliveryCreateRequestKind = "s3_compatible"
+	Sftp         DeliveryCreateRequestKind = "sftp"
+	Webhook      DeliveryCreateRequestKind = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryCreateRequestKind enum.
+func (e DeliveryCreateRequestKind) Valid() bool {
+	switch e {
+	case AzureBlob:
+		return true
+	case Ftps:
+		return true
+	case Gcs:
+		return true
+	case S3:
+		return true
+	case S3Compatible:
+		return true
+	case Sftp:
+		return true
+	case Webhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryMode.
+const (
+	Archive DeliveryMode = "archive"
+	Mirror  DeliveryMode = "mirror"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryMode enum.
+func (e DeliveryMode) Valid() bool {
+	switch e {
+	case Archive:
+		return true
+	case Mirror:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryUpdateRequestResetHostKey.
+const (
+	True DeliveryUpdateRequestResetHostKey = true
+)
+
+// Valid indicates whether the value is a known member of the DeliveryUpdateRequestResetHostKey enum.
+func (e DeliveryUpdateRequestResetHostKey) Valid() bool {
+	switch e {
+	case True:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DownloadOutcome.
 const (
 	DownloadOutcomeDenied       DownloadOutcome = "denied"
@@ -177,6 +243,63 @@ func (e UserAgentVerdictVerdict) Valid() bool {
 	}
 }
 
+// Defines values for UsageSeriesParamsBy.
+const (
+	UsageSeriesParamsByKey    UsageSeriesParamsBy = "key"
+	UsageSeriesParamsByStatus UsageSeriesParamsBy = "status"
+)
+
+// Valid indicates whether the value is a known member of the UsageSeriesParamsBy enum.
+func (e UsageSeriesParamsBy) Valid() bool {
+	switch e {
+	case UsageSeriesParamsByKey:
+		return true
+	case UsageSeriesParamsByStatus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageTopParamsBy.
+const (
+	UsageTopParamsByAsn         UsageTopParamsBy = "asn"
+	UsageTopParamsByClientIP    UsageTopParamsBy = "client_ip"
+	UsageTopParamsByCompanyType UsageTopParamsBy = "company_type"
+	UsageTopParamsByCountry     UsageTopParamsBy = "country"
+	UsageTopParamsByDataset     UsageTopParamsBy = "dataset"
+	UsageTopParamsByKey         UsageTopParamsBy = "key"
+	UsageTopParamsByKind        UsageTopParamsBy = "kind"
+	UsageTopParamsByStatus      UsageTopParamsBy = "status"
+	UsageTopParamsByUserAgent   UsageTopParamsBy = "user_agent"
+)
+
+// Valid indicates whether the value is a known member of the UsageTopParamsBy enum.
+func (e UsageTopParamsBy) Valid() bool {
+	switch e {
+	case UsageTopParamsByAsn:
+		return true
+	case UsageTopParamsByClientIP:
+		return true
+	case UsageTopParamsByCompanyType:
+		return true
+	case UsageTopParamsByCountry:
+		return true
+	case UsageTopParamsByDataset:
+		return true
+	case UsageTopParamsByKey:
+		return true
+	case UsageTopParamsByKind:
+		return true
+	case UsageTopParamsByStatus:
+		return true
+	case UsageTopParamsByUserAgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OauthAuthorizeParamsResponseType.
 const (
 	Code OauthAuthorizeParamsResponseType = "code"
@@ -251,12 +374,12 @@ type AccountCreateApikeyRequest struct {
 
 // AccountCreatedApikey defines model for AccountCreatedApikey.
 type AccountCreatedApikey struct {
-	AllowedCidrs  *[]string `json:"allowed_cidrs,omitempty"`
+	AllowedCIDRs  *[]string `json:"allowed_cidrs,omitempty"`
 	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
 
 	// Expires When a new key expires, or null if it does not. Omitted after a rotation.
-	Expires *time.Time         `json:"expires,omitempty"`
-	ID      openapi_types.UUID `json:"id"`
+	Expires *time.Time `json:"expires,omitempty"`
+	ID      string     `json:"id"`
 
 	// Key The secret. Returned once, here, and never again.
 	Key       string  `json:"key"`
@@ -559,6 +682,92 @@ type BatchLookupResponse_Results_AdditionalProperties struct {
 	union json.RawMessage
 }
 
+// BillingOrgPlan The plan of the organization.
+type BillingOrgPlan struct {
+	// Interval Billing interval, `month` or `year`. `null` for a plan without one.
+	Interval *string `json:"interval"`
+
+	// Key Permanent identifier of the plan.
+	Key string `json:"key"`
+
+	// Name Display name of the plan.
+	Name string `json:"name"`
+}
+
+// BillingPlan A plan on sale.
+type BillingPlan struct {
+	// Key Permanent identifier of the plan.
+	Key string `json:"key"`
+
+	// Name Display name of the plan.
+	Name string `json:"name"`
+
+	// OverageCentsPer1000 Price in cents of 1,000 requests beyond the quota, charged only after a member allows them in the console. `null` when the plan has none.
+	OverageCentsPer1000 *float64 `json:"overage_cents_per_1000"`
+
+	// Prices The price at each billing interval.
+	Prices []BillingPrice `json:"prices"`
+
+	// RequestsPerMonth The quota, in requests per month.
+	RequestsPerMonth int64 `json:"requests_per_month"`
+
+	// Tier The field tier, which sets the fields a lookup returns.
+	Tier string `json:"tier"`
+}
+
+// BillingPlans The current plan of the organization and the plans on sale.
+type BillingPlans struct {
+	// BlockedBy The reason no price has a payment link:
+	//
+	// - `BILLING`: a member opens Billing in the console first, which shows what to do.
+	// - `MANAGED`: the plan was set by InternetData or bought through a marketplace.
+	//
+	// `null` when prices have links. Other values can be added.
+	BlockedBy *string `json:"blocked_by"`
+
+	// Currency ISO 4217 code of every amount in the response.
+	Currency string `json:"currency"`
+
+	// Current The plan of the organization.
+	Current BillingOrgPlan `json:"current"`
+
+	// Plans The plans on sale, without the free plan.
+	Plans []BillingPlan `json:"plans"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// Scheduled A plan change that takes effect at the end of the paid period, a cancellation included, or `null`.
+	Scheduled *BillingScheduledPlan `json:"scheduled"`
+}
+
+// BillingPrice A price and its payment link.
+type BillingPrice struct {
+	// AmountCents Price in cents for one interval, before any sales tax.
+	AmountCents int64 `json:"amount_cents"`
+
+	// Interval `month` or `year`.
+	Interval string `json:"interval"`
+
+	// PaymentURL Console page where a member reviews the charge and pays. `null` when there is nothing to buy at this price, as for the current plan.
+	PaymentURL *string `json:"payment_url"`
+}
+
+// BillingScheduledPlan A scheduled plan change.
+type BillingScheduledPlan struct {
+	// EffectiveAt The time the change takes effect.
+	EffectiveAt *time.Time `json:"effective_at"`
+
+	// Interval Billing interval, `month` or `year`. `null` for a plan without one.
+	Interval *string `json:"interval"`
+
+	// Key Permanent identifier of the plan.
+	Key string `json:"key"`
+
+	// Name Display name of the plan.
+	Name string `json:"name"`
+}
+
 // BitTorrentDetail defines model for BitTorrentDetail.
 type BitTorrentDetail struct {
 	// Clients The two-letter codes its clients name themselves by.
@@ -850,6 +1059,436 @@ type DBChecksums struct {
 
 	// Sha512 Hex-encoded SHA-512 digest.
 	Sha512 string `json:"sha512"`
+}
+
+// DeliveryAttempt An attempt to deliver a file, or a test.
+type DeliveryAttempt struct {
+	// Build The build the file belongs to.
+	Build *string `json:"build"`
+
+	// Bytes The size of the file in bytes.
+	Bytes *int64 `json:"bytes"`
+
+	// Created When the attempt was made.
+	Created time.Time `json:"created"`
+
+	// DatasetID The database ID, or null for a test.
+	DatasetID *string `json:"dataset_id"`
+
+	// DestinationID The destination's ID.
+	DestinationID string `json:"destination_id"`
+
+	// DestinationName The destination's label.
+	DestinationName string `json:"destination_name"`
+
+	// DurationMs The duration in milliseconds.
+	DurationMs *int64 `json:"duration_ms"`
+
+	// Error The failure's message.
+	Error *string `json:"error"`
+
+	// ErrorCode The failure's code.
+	ErrorCode *string `json:"error_code"`
+
+	// Format The file format.
+	Format *string `json:"format"`
+
+	// ID The attempt's ID.
+	ID string `json:"id"`
+
+	// Kind The kind of destination.
+	Kind string `json:"kind"`
+
+	// Outcome `ok`, `failed`, `denied` (not licensed) or `expired` (the license ended).
+	Outcome string `json:"outcome"`
+
+	// Trigger `release` for a new build, `retry` after a failure, `manual` for Deliver
+	// now, `test`, or `cleanup` when `archive` removes old builds.
+	Trigger string `json:"trigger"`
+}
+
+// DeliveryCreateRequest The destination to create.
+type DeliveryCreateRequest struct {
+	// Config The location. Its fields depend on `kind`:
+	//
+	// | Kind | Fields |
+	// |---|---|
+	// | `webhook` | `url` |
+	// | `s3` | `bucket`, `region`, `roleArn`, `prefix` |
+	// | `s3_compatible` | `endpoint`, `bucket`, `region`, `prefix`, `pathStyle` |
+	// | `gcs` | `bucket`, `prefix` |
+	// | `azure_blob` | `prefix` (account and container are read from `sas_url`) |
+	// | `sftp` | `host`, `port`, `username`, `path`, and `auth`: `key` or `password` |
+	// | `ftps` | `host`, `port`, `username`, `path`, `skipCertVerify`, and `tls`: `explicit` or `implicit` |
+	//
+	// The folder (`prefix` or `path`) and the port are optional.
+	Config *map[string]interface{} `json:"config,omitempty"`
+
+	// Files The databases to deliver and their formats. This replaces the present
+	// selection.
+	Files *[]DeliveryFileChoice `json:"files,omitempty"`
+
+	// Kind The type of destination.
+	Kind DeliveryCreateRequestKind `json:"kind"`
+
+	// Mode `mirror` (the default) overwrites each file with the new build. `archive` writes
+	// each build to a dated folder.
+	Mode *DeliveryMode `json:"mode,omitempty"`
+
+	// Name A label of your own.
+	Name string `json:"name"`
+
+	// RetentionDays The number of days `archive` keeps a build. Null keeps every build.
+	RetentionDays *int `json:"retention_days,omitempty"`
+
+	// SasURL The container SAS URL for `azure_blob`, with read, add, create, write,
+	// delete and list permissions.
+	SasURL *string `json:"sas_url,omitempty"`
+
+	// Secret The credential: `accessKeyId` with `secretAccessKey` for `s3_compatible`, or
+	// `password` for `ftps` and password logins over `sftp`. It is stored
+	// encrypted and no response contains it.
+	Secret *map[string]string `json:"secret,omitempty"`
+}
+
+// DeliveryCreateRequestKind The type of destination.
+type DeliveryCreateRequestKind string
+
+// DeliveryDestination A webhook or storage that new builds are delivered to.
+type DeliveryDestination struct {
+	// Config The location's fields. Credentials are never included.
+	Config map[string]interface{} `json:"config"`
+
+	// Created When it was created.
+	Created time.Time `json:"created"`
+
+	// FailingSince The first failure since the last success, or null.
+	FailingSince *time.Time `json:"failing_since"`
+
+	// Files The selected databases, with the build of each that was last delivered.
+	Files []DeliveryFile `json:"files"`
+
+	// HostKeyFingerprints The pinned host key fingerprints of an `sftp` server.
+	HostKeyFingerprints []string `json:"host_key_fingerprints"`
+
+	// ID The destination's ID.
+	ID string `json:"id"`
+
+	// Kind One of `webhook`, `s3`, `s3_compatible`, `gcs`, `azure_blob`, `sftp`,
+	// `ftps`.
+	Kind string `json:"kind"`
+
+	// LastError The most recent failure, led by its code.
+	LastError *string `json:"last_error"`
+
+	// LastSuccess The last time a delivery completed.
+	LastSuccess *time.Time `json:"last_success"`
+
+	// Mode `mirror` or `archive`, or null for a webhook.
+	Mode *string `json:"mode"`
+
+	// Name Your label for it.
+	Name string `json:"name"`
+
+	// Next The next step for a draft: `configure`, `choose_files`, `test` or
+	// `activate`. Null for any other state.
+	Next *string `json:"next"`
+
+	// PausedReason Who or what paused it: `user`, `failing` after three days of failures, or
+	// `admin` for InternetData.
+	PausedReason *string `json:"paused_reason"`
+
+	// RetentionDays The days `archive` keeps a build, or null to keep every build.
+	RetentionDays *int `json:"retention_days"`
+
+	// SetUpBy The API key or connected app that set its present location, or null if a
+	// member did so in the console.
+	SetUpBy *DeliverySetUpBy `json:"set_up_by"`
+
+	// State `draft`, `active` or `paused`.
+	State string `json:"state"`
+
+	// Target The location as a single string, empty until it is configured.
+	Target string `json:"target"`
+
+	// Updated When it was last changed.
+	Updated time.Time `json:"updated"`
+
+	// Verified The last time Test passed on the present settings.
+	Verified *time.Time `json:"verified"`
+}
+
+// DeliveryDestinationList All of an organization's destinations.
+type DeliveryDestinationList struct {
+	// Destinations The destinations, in the order they were created.
+	Destinations []DeliveryDestination `json:"destinations"`
+
+	// Limits The limit for each kind of destination. Contact us to raise one.
+	Limits map[string]DeliveryLimit `json:"limits"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+}
+
+// DeliveryDestinationResult A destination and its setup.
+type DeliveryDestinationResult struct {
+	// Destination The destination after the call.
+	Destination DeliveryDestination `json:"destination"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// Setup What to configure outside InternetData. It depends on the kind, and a value
+	// that needs your bucket's name is null until you send one.
+	//
+	// - `s3`: `trust_policy`, `permissions_policy` and `external_id`
+	// - `s3_compatible`: `permissions_policy`, if the storage is AWS
+	// - `gcs`: `service_account`, the `role` to grant it, and `verification_file` (`path`, `contents`)
+	// - `azure_blob`: `sas_permissions`
+	// - `sftp`: `public_key`
+	Setup map[string]interface{} `json:"setup"`
+
+	// SigningSecret The webhook's signing secret, returned when it is created with a `url`.
+	SigningSecret *string `json:"signing_secret,omitempty"`
+}
+
+// DeliveryFile A selected database and its last delivery.
+type DeliveryFile struct {
+	// Build The build last delivered, or null if none has been.
+	Build *string `json:"build"`
+
+	// DatasetID The database ID.
+	DatasetID string `json:"dataset_id"`
+
+	// Delivered When it was delivered.
+	Delivered *time.Time `json:"delivered"`
+
+	// Format The format, or `*` for a webhook.
+	Format string `json:"format"`
+
+	// Path The file's path within the destination.
+	Path *string `json:"path"`
+
+	// SHA256 The SHA-256 of the delivered file.
+	SHA256 *string `json:"sha256"`
+}
+
+// DeliveryFileChoice A database in one format.
+type DeliveryFileChoice struct {
+	// DatasetID The database ID the download API uses, for example `ip_company_v1`.
+	DatasetID string `json:"dataset_id"`
+
+	// Format One of the database's formats, for example `csvgz` or `mmdb`. A webhook
+	// covers all of them whichever is given.
+	Format string `json:"format"`
+}
+
+// DeliveryHistory Delivery attempts, one page at a time.
+type DeliveryHistory struct {
+	// Attempts The attempts on this page.
+	Attempts []DeliveryAttempt `json:"attempts"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// Total The number of attempts across all pages.
+	Total int `json:"total"`
+}
+
+// DeliveryLimit The limit for a kind of destination.
+type DeliveryLimit struct {
+	// Max The most the organization may have.
+	Max int `json:"max"`
+
+	// Used The number it has.
+	Used int `json:"used"`
+}
+
+// DeliveryMode `mirror` (the default) overwrites each file with the new build. `archive` writes
+// each build to a dated folder.
+type DeliveryMode string
+
+// DeliveryNowRequest Options for the delivery.
+type DeliveryNowRequest struct {
+	// Full Deliver every file, including those that have not changed.
+	Full *bool `json:"full,omitempty"`
+}
+
+// DeliveryNowResult The delivery that was requested.
+type DeliveryNowResult struct {
+	// Due The number of files to be delivered; 0 means the destination is up to date.
+	// Absent if it could not be determined.
+	Due *int `json:"due,omitempty"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+}
+
+// DeliveryRefusal A refused request.
+type DeliveryRefusal struct {
+	// Errors The invalid fields, each with a code. Present for `INVALID`.
+	Errors *[]string `json:"errors,omitempty"`
+
+	// Limit The organization's limit. Present for `LIMIT_REACHED`.
+	Limit *int `json:"limit,omitempty"`
+
+	// Rc The reason the request was refused.
+	Rc string `json:"rc"`
+
+	// RetryAfter When the request will be accepted. Present for `TOO_SOON`.
+	RetryAfter *time.Time `json:"retry_after,omitempty"`
+}
+
+// DeliveryRotatedSecret The replaced signing secret of a webhook.
+type DeliveryRotatedSecret struct {
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// SigningSecret The new secret. The rotation succeeded even if this is absent; call Signing
+	// secret to read it.
+	SigningSecret *string `json:"signing_secret,omitempty"`
+}
+
+// DeliverySecret The signing secret of a webhook.
+type DeliverySecret struct {
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// Secret The secret, beginning `whsec_`.
+	Secret string `json:"secret"`
+}
+
+// DeliverySetUpBy The API key or app behind a destination.
+type DeliverySetUpBy struct {
+	// ID The ID of the key or app.
+	ID string `json:"id"`
+
+	// Name The name of the key or app, or null once it has been removed.
+	Name *string `json:"name"`
+
+	// Type `apikey` or `oauth`.
+	Type string `json:"type"`
+}
+
+// DeliveryTestResult The outcome of a test.
+type DeliveryTestResult struct {
+	// Fingerprints The host key fingerprints an `sftp` server presented.
+	Fingerprints *[]string `json:"fingerprints,omitempty"`
+
+	// OK True if every required step passed.
+	OK bool `json:"ok"`
+
+	// Rc `SUCCESS` if the test ran, including when it failed.
+	Rc string `json:"rc"`
+
+	// Steps Each step, in the order it ran.
+	Steps []DeliveryTestStep `json:"steps"`
+}
+
+// DeliveryTestStep A single check.
+type DeliveryTestStep struct {
+	// Code The failure's code, for example `ACCESS_DENIED`.
+	Code *string `json:"code,omitempty"`
+
+	// Detail The message from the server or provider.
+	Detail *string `json:"detail,omitempty"`
+
+	// OK True if it passed.
+	OK bool `json:"ok"`
+
+	// Step The name of the check.
+	Step string `json:"step"`
+
+	// Warning True if it failed without preventing delivery.
+	Warning *bool `json:"warning,omitempty"`
+}
+
+// DeliveryUpdateRequest The fields to change.
+type DeliveryUpdateRequest struct {
+	// Config The location. Its fields depend on `kind`:
+	//
+	// | Kind | Fields |
+	// |---|---|
+	// | `webhook` | `url` |
+	// | `s3` | `bucket`, `region`, `roleArn`, `prefix` |
+	// | `s3_compatible` | `endpoint`, `bucket`, `region`, `prefix`, `pathStyle` |
+	// | `gcs` | `bucket`, `prefix` |
+	// | `azure_blob` | `prefix` (account and container are read from `sas_url`) |
+	// | `sftp` | `host`, `port`, `username`, `path`, and `auth`: `key` or `password` |
+	// | `ftps` | `host`, `port`, `username`, `path`, `skipCertVerify`, and `tls`: `explicit` or `implicit` |
+	//
+	// The folder (`prefix` or `path`) and the port are optional.
+	Config *map[string]interface{} `json:"config,omitempty"`
+
+	// Files The databases to deliver and their formats. This replaces the present
+	// selection.
+	Files *[]DeliveryFileChoice `json:"files,omitempty"`
+
+	// Mode `mirror` (the default) overwrites each file with the new build. `archive` writes
+	// each build to a dated folder.
+	Mode *DeliveryMode `json:"mode,omitempty"`
+
+	// Name A label of your own.
+	Name *string `json:"name,omitempty"`
+
+	// ResetHostKey Forgets the pinned host key of an `sftp` server whose key you replaced. The
+	// next test pins the new one.
+	ResetHostKey *DeliveryUpdateRequestResetHostKey `json:"reset_host_key,omitempty"`
+
+	// RetentionDays The number of days `archive` keeps a build. Null keeps every build.
+	RetentionDays *int `json:"retention_days,omitempty"`
+
+	// SasURL The container SAS URL for `azure_blob`, with read, add, create, write,
+	// delete and list permissions.
+	SasURL *string `json:"sas_url,omitempty"`
+
+	// Secret The credential: `accessKeyId` with `secretAccessKey` for `s3_compatible`, or
+	// `password` for `ftps` and password logins over `sftp`. It is stored
+	// encrypted and no response contains it.
+	Secret *map[string]string `json:"secret,omitempty"`
+}
+
+// DeliveryUpdateRequestResetHostKey Forgets the pinned host key of an `sftp` server whose key you replaced. The
+// next test pins the new one.
+type DeliveryUpdateRequestResetHostKey bool
+
+// DeliveryWebhookAttempt A webhook event as it was sent.
+type DeliveryWebhookAttempt struct {
+	// Created When the event was sent.
+	Created time.Time `json:"created"`
+
+	// Dataset The database ID the event concerns.
+	Dataset *string `json:"dataset"`
+
+	// EventType The event's type, for example `database.updated`.
+	EventType *string `json:"event_type"`
+
+	// ID The attempt's ID.
+	ID string `json:"id"`
+
+	// MsgID The event's ID, which stays the same when it is sent again.
+	MsgID string `json:"msg_id"`
+
+	// Response The start of the response body.
+	Response string `json:"response"`
+
+	// Status 0 succeeded, 1 pending, 2 failed, 3 sending.
+	Status int `json:"status"`
+
+	// StatusCode The HTTP status your endpoint returned, or 0 if it returned none.
+	StatusCode int `json:"status_code"`
+}
+
+// DeliveryWebhookAttempts Webhook events with their responses.
+type DeliveryWebhookAttempts struct {
+	// Attempts The events, most recent first.
+	Attempts []DeliveryWebhookAttempt `json:"attempts"`
+
+	// Next Pass this as `iterator` to get older events. Null when there are none.
+	Next *string `json:"next"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
 }
 
 // DeviceAuthorization defines model for DeviceAuthorization.
@@ -1880,6 +2519,162 @@ type TokenResponse struct {
 	TokenType string `json:"token_type"`
 }
 
+// Usage Request counts for a period.
+type Usage struct {
+	// Exact Whether the counts are those used for the quota and invoices.
+	Exact bool `json:"exact"`
+
+	// Grain The length of an interval.
+	Grain string `json:"grain"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// Series Request counts for one value.
+	Series []UsageSeries `json:"series"`
+
+	// Since Start of the period, rounded down to an interval.
+	Since time.Time `json:"since"`
+
+	// Total The sum of all series.
+	Total int64 `json:"total"`
+
+	// Until End of the period, rounded up to an interval.
+	Until time.Time `json:"until"`
+}
+
+// UsageAlert A usage alert.
+type UsageAlert struct {
+	// Created When the alert was created.
+	Created time.Time `json:"created"`
+
+	// ID The ID of the alert.
+	ID string `json:"id"`
+
+	// Label The name shown in the email: `name`, or the threshold when `name` is empty.
+	Label string `json:"label"`
+
+	// Name The name of the alert. Empty when it has none.
+	Name string `json:"name"`
+
+	// ThresholdPct The threshold, as a percentage of the quota.
+	ThresholdPct int `json:"threshold_pct"`
+
+	// Updated When the alert was last updated.
+	Updated time.Time `json:"updated"`
+}
+
+// UsageAlertCreateRequest The usage alert to create.
+type UsageAlertCreateRequest struct {
+	// Name A name for the alert.
+	Name *string `json:"name,omitempty"`
+
+	// ThresholdPct The threshold, as a percentage of the quota.
+	ThresholdPct int `json:"threshold_pct"`
+}
+
+// UsageAlertList The usage alerts of an organization.
+type UsageAlertList struct {
+	// Alerts The usage alerts of an organization.
+	Alerts []UsageAlert `json:"alerts"`
+
+	// Max The maximum number of alerts.
+	Max int `json:"max"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+}
+
+// UsageAlertResult A usage alert.
+type UsageAlertResult struct {
+	// Alert A usage alert.
+	Alert UsageAlert `json:"alert"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+}
+
+// UsageAlertUpdateRequest The fields to update.
+type UsageAlertUpdateRequest struct {
+	// Name The new name. An empty string removes the name.
+	Name *string `json:"name,omitempty"`
+
+	// ThresholdPct The threshold, as a percentage of the quota.
+	ThresholdPct *int `json:"threshold_pct,omitempty"`
+}
+
+// UsagePoint The count of one interval.
+type UsagePoint struct {
+	// Count The number of requests or lookups.
+	Count int64 `json:"count"`
+
+	// Time Start of the interval.
+	Time time.Time `json:"time"`
+}
+
+// UsageRanking The most frequent values of a property.
+type UsageRanking struct {
+	// By The property counted.
+	By string `json:"by"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// Rows Values in descending order of count.
+	Rows []UsageRankingRow `json:"rows"`
+
+	// Since Start of the period, rounded down to an interval.
+	Since time.Time `json:"since"`
+
+	// Through The last UTC day with classified lookups. Null for other properties, and when no day is classified.
+	Through *openapi_types.Date `json:"through"`
+
+	// Total The count across all values. Null when only the most frequent values are recorded.
+	Total *int64 `json:"total"`
+
+	// Until End of the period, rounded up to an interval.
+	Until time.Time `json:"until"`
+}
+
+// UsageRankingRow A value and its count.
+type UsageRankingRow struct {
+	// Count The number of requests or lookups.
+	Count int64 `json:"count"`
+
+	// Label A display name for the value: the name of an API key or of an AS. Empty otherwise.
+	Label string `json:"label"`
+
+	// Value The value. Empty when it is unknown.
+	Value string `json:"value"`
+}
+
+// UsageRefusal A refused request.
+type UsageRefusal struct {
+	// Errors The invalid parameters or fields, each with a code. Present for `INVALID`.
+	Errors *[]string `json:"errors,omitempty"`
+
+	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	Rc string `json:"rc"`
+
+	// RetryAfter When the next query is accepted. Present for `TOO_SOON`.
+	RetryAfter *time.Time `json:"retry_after,omitempty"`
+}
+
+// UsageSeries Request counts for one value.
+type UsageSeries struct {
+	// Label The name of the API key. Empty for other series and for deleted keys.
+	Label string `json:"label"`
+
+	// Points Intervals in ascending order. Intervals without requests are omitted.
+	Points []UsagePoint `json:"points"`
+
+	// Total The sum of the series.
+	Total int64 `json:"total"`
+
+	// Value The response status or the ID of the API key, or `all` without `by`.
+	Value string `json:"value"`
+}
+
 // UserAgentVerdict defines model for UserAgentVerdict.
 type UserAgentVerdict struct {
 	// Agent The agent the user agent names, such as `Googlebot` or `Chrome`; `Unknown` where it names none.
@@ -1984,6 +2779,33 @@ type DBFormat = DatabaseFormat
 // DBID Example: vpn_ip_v1
 type DBID = string
 
+// DeliveryDestinationIDParam defines model for DeliveryDestinationIdParam.
+type DeliveryDestinationIDParam = string
+
+// DeliveryIteratorParam defines model for DeliveryIteratorParam.
+type DeliveryIteratorParam = string
+
+// DeliveryLimitParam defines model for DeliveryLimitParam.
+type DeliveryLimitParam = int
+
+// DeliveryMessageIDParam defines model for DeliveryMessageIdParam.
+type DeliveryMessageIDParam = string
+
+// DeliveryPageParam defines model for DeliveryPageParam.
+type DeliveryPageParam = int
+
+// DeliveryPageSizeParam defines model for DeliveryPageSizeParam.
+type DeliveryPageSizeParam = int
+
+// UsageAlertIDParam defines model for UsageAlertIdParam.
+type UsageAlertIDParam = string
+
+// UsageSinceParam defines model for UsageSinceParam.
+type UsageSinceParam = time.Time
+
+// UsageUntilParam defines model for UsageUntilParam.
+type UsageUntilParam = time.Time
+
 // AccountCreateInvalid A refused request.
 type AccountCreateInvalid = AccountRefusal
 
@@ -2005,6 +2827,30 @@ type AccountNotFound = AccountRc
 // AccountUnauthorized defines model for AccountUnauthorized.
 type AccountUnauthorized = AccountRc
 
+// DeliveryConflict A refused request.
+type DeliveryConflict = DeliveryRefusal
+
+// DeliveryInvalid A refused request.
+type DeliveryInvalid = DeliveryRefusal
+
+// DeliveryNotFound defines model for DeliveryNotFound.
+type DeliveryNotFound = AccountRc
+
+// DeliveryTooSoon A refused request.
+type DeliveryTooSoon = DeliveryRefusal
+
+// UsageAlertConflict A refused request.
+type UsageAlertConflict = UsageRefusal
+
+// UsageAlertNotFound defines model for UsageAlertNotFound.
+type UsageAlertNotFound = AccountRc
+
+// UsageInvalid A refused request.
+type UsageInvalid = UsageRefusal
+
+// UsageTooSoon A refused request.
+type UsageTooSoon = UsageRefusal
+
 // V2Forbidden defines model for V2Forbidden.
 type V2Forbidden = Error
 
@@ -2022,6 +2868,63 @@ type V2Unauthorized = Error
 
 // V2UnknownDatabase defines model for V2UnknownDatabase.
 type V2UnknownDatabase = Error
+
+// DeliveryDestinationHistoryParams defines parameters for DeliveryDestinationHistory.
+type DeliveryDestinationHistoryParams struct {
+	// Page The page to return, starting at 1.
+	Page *DeliveryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize The number of attempts per page.
+	PageSize *DeliveryPageSizeParam `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// DeliveryWebhookAttemptsParams defines parameters for DeliveryWebhookAttempts.
+type DeliveryWebhookAttemptsParams struct {
+	// Limit The number of events to return.
+	Limit *DeliveryLimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Iterator The `next` value of the previous response.
+	Iterator *DeliveryIteratorParam `form:"iterator,omitempty" json:"iterator,omitempty"`
+}
+
+// DeliveryHistoryParams defines parameters for DeliveryHistory.
+type DeliveryHistoryParams struct {
+	// Page The page to return, starting at 1.
+	Page *DeliveryPageParam `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize The number of attempts per page.
+	PageSize *DeliveryPageSizeParam `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// UsageSeriesParams defines parameters for UsageSeries.
+type UsageSeriesParams struct {
+	// Since Start of the period, inclusive, in RFC 3339 format with an offset.
+	Since *UsageSinceParam `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until End of the period, exclusive, in RFC 3339 format with an offset. Defaults to the present.
+	Until *UsageUntilParam `form:"until,omitempty" json:"until,omitempty"`
+
+	// By Returns one series for each response status or each API key.
+	By *UsageSeriesParamsBy `form:"by,omitempty" json:"by,omitempty"`
+}
+
+// UsageSeriesParamsBy defines parameters for UsageSeries.
+type UsageSeriesParamsBy string
+
+// UsageTopParams defines parameters for UsageTop.
+type UsageTopParams struct {
+	// Since Start of the period, inclusive, in RFC 3339 format with an offset.
+	Since *UsageSinceParam `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until End of the period, exclusive, in RFC 3339 format with an offset. Defaults to the present.
+	Until *UsageUntilParam `form:"until,omitempty" json:"until,omitempty"`
+
+	// By The property to count.
+	By UsageTopParamsBy `form:"by" json:"by"`
+}
+
+// UsageTopParamsBy defines parameters for UsageTop.
+type UsageTopParamsBy string
 
 // DatabaseChecksumV2Params defines parameters for DatabaseChecksumV2.
 type DatabaseChecksumV2Params struct {
@@ -2099,6 +3002,21 @@ type LookupIPParams struct {
 
 // AccountCreateApikeyJSONRequestBody defines body for AccountCreateApikey for application/json ContentType.
 type AccountCreateApikeyJSONRequestBody = AccountCreateApikeyRequest
+
+// DeliveryCreateDestinationJSONRequestBody defines body for DeliveryCreateDestination for application/json ContentType.
+type DeliveryCreateDestinationJSONRequestBody = DeliveryCreateRequest
+
+// DeliveryUpdateDestinationJSONRequestBody defines body for DeliveryUpdateDestination for application/json ContentType.
+type DeliveryUpdateDestinationJSONRequestBody = DeliveryUpdateRequest
+
+// DeliveryDeliverNowJSONRequestBody defines body for DeliveryDeliverNow for application/json ContentType.
+type DeliveryDeliverNowJSONRequestBody = DeliveryNowRequest
+
+// UsageCreateAlertJSONRequestBody defines body for UsageCreateAlert for application/json ContentType.
+type UsageCreateAlertJSONRequestBody = UsageAlertCreateRequest
+
+// UsageUpdateAlertJSONRequestBody defines body for UsageUpdateAlert for application/json ContentType.
+type UsageUpdateAlertJSONRequestBody = UsageAlertUpdateRequest
 
 // LookupBatchJSONRequestBody defines body for LookupBatch for application/json ContentType.
 type LookupBatchJSONRequestBody = BatchLookupRequest
@@ -2367,6 +3285,26 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/iam/apikeys (the `AccountCreateApikey` operationId).
 	AccountCreateApikey(ctx context.Context, body AccountCreateApikeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AccountRevokeSelf Revoke self
+	//
+	// Revokes the API key that makes the request. Keys it created are not
+	// revoked.
+	//
+	// Needs an API key with the `apikeys.create` scope.
+	//
+	// Corresponds with POST /api/v1/iam/apikeys/self/revoke (the `AccountRevokeSelf` operationId).
+	AccountRevokeSelf(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AccountRotateSelf Rotate self
+	//
+	// Replaces the secret of the API key that makes the request and returns
+	// the new one. The previous secret stops working immediately.
+	//
+	// Needs an API key with the `apikeys.create` scope.
+	//
+	// Corresponds with POST /api/v1/iam/apikeys/self/rotate (the `AccountRotateSelf` operationId).
+	AccountRotateSelf(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AccountRevealApikey Reveal
 	//
 	// Returns an existing key's secret.
@@ -2404,6 +3342,276 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/iam/apikeys/{id}/rotate (the `AccountRotateApikey` operationId).
 	AccountRotateApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BillingPlans Plans
+	//
+	// Returns the plans on sale with their prices, the plan the organization is on, and a payment
+	// link for each price.
+	//
+	// A payment link opens the console, where a member with permission to manage billing signs in,
+	// reviews the charge and pays. It is bound to the organization of the credential. No request to
+	// this API makes a payment.
+	//
+	// Any active API key can make this request, whatever its scopes. An OAuth token requires the
+	// `org.read` scope.
+	//
+	// Corresponds with GET /api/v1/iam/billing/plans (the `BillingPlans` operationId).
+	BillingPlans(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryListDestinations List
+	//
+	// Lists your organization's delivery destinations with their health, and the limit for
+	// each kind.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations (the `DeliveryListDestinations` operationId).
+	DeliveryListDestinations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryCreateDestinationWithBody Create
+	//
+	// Creates a destination: a webhook that is told about each new build, or storage of
+	// yours that each new build is written to. A new destination is a draft, and a draft
+	// receives nothing.
+	//
+	// Only `kind` and `name` are required. Everything Update takes can be included, and an
+	// invalid field creates nothing.
+	//
+	// The response tells you what to do outside this API. `setup` carries the IAM policies
+	// for Amazon S3, the service account and verification file for Google Cloud Storage,
+	// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+	// `destination.next` is the step to take from there.
+	//
+	// An S3 role can be named before it exists: send the ARN it will have, then create it
+	// with `setup.trust_policy`.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+	DeliveryCreateDestinationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryCreateDestination Create
+	//
+	// Creates a destination: a webhook that is told about each new build, or storage of
+	// yours that each new build is written to. A new destination is a draft, and a draft
+	// receives nothing.
+	//
+	// Only `kind` and `name` are required. Everything Update takes can be included, and an
+	// invalid field creates nothing.
+	//
+	// The response tells you what to do outside this API. `setup` carries the IAM policies
+	// for Amazon S3, the service account and verification file for Google Cloud Storage,
+	// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+	// `destination.next` is the step to take from there.
+	//
+	// An S3 role can be named before it exists: send the ARN it will have, then create it
+	// with `setup.trust_policy`.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+	DeliveryCreateDestination(ctx context.Context, body DeliveryCreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryDeleteDestination Delete
+	//
+	// Deletes a destination. Nothing more is delivered to it, and files already delivered
+	// are not touched.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with DELETE /api/v1/iam/delivery/destinations/{id} (the `DeliveryDeleteDestination` operationId).
+	DeliveryDeleteDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryGetDestination Get
+	//
+	// Returns one destination and the `setup` your side needs for it.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id} (the `DeliveryGetDestination` operationId).
+	DeliveryGetDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryUpdateDestinationWithBody Update
+	//
+	// Updates a destination. Fields you leave out keep their values, but `config` replaces
+	// the whole of the old one.
+	//
+	// A new location or credential returns the destination to a draft, which delivers
+	// again after a passing Test and an Activate.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+	DeliveryUpdateDestinationWithBody(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryUpdateDestination Update
+	//
+	// Updates a destination. Fields you leave out keep their values, but `config` replaces
+	// the whole of the old one.
+	//
+	// A new location or credential returns the destination to a draft, which delivers
+	// again after a passing Test and an Activate.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+	DeliveryUpdateDestination(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryUpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryActivateDestination Activate
+	//
+	// Activates a draft. Delivery starts within about a minute with the current build of
+	// each database, and continues with every build after it.
+	//
+	// A draft can be activated once it has databases selected and Test has passed on its
+	// present settings. When a key or a connected app set the destination up, the members
+	// who manage deliveries are emailed.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/activate (the `DeliveryActivateDestination` operationId).
+	DeliveryActivateDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryDeliverNowWithBody Deliver now
+	//
+	// Delivers changed files right away. Set `full` to deliver every file again, at most
+	// once an hour for a destination.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+	DeliveryDeliverNowWithBody(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryDeliverNow Deliver now
+	//
+	// Delivers changed files right away. Set `full` to deliver every file again, at most
+	// once an hour for a destination.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+	DeliveryDeliverNow(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryDeliverNowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryDestinationHistory Destination history
+	//
+	// Returns one destination's deliveries and failures from the last 90 days, most recent
+	// first.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/history (the `DeliveryDestinationHistory` operationId).
+	DeliveryDestinationHistory(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryDestinationHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryPauseDestination Pause
+	//
+	// Pauses an active destination. A file being sent at that moment still completes.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/pause (the `DeliveryPauseDestination` operationId).
+	DeliveryPauseDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryResumeDestination Resume
+	//
+	// Resumes a paused destination and delivers what changed while it was paused. A
+	// destination InternetData paused returns `PAUSED_BY_US`: contact support.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/resume (the `DeliveryResumeDestination` operationId).
+	DeliveryResumeDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryRevealSecret Signing secret
+	//
+	// Returns a webhook's signing secret, which your endpoint verifies each event with.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/secret (the `DeliveryRevealSecret` operationId).
+	DeliveryRevealSecret(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryRotateSecret Rotate secret
+	//
+	// Replaces a webhook's signing secret and returns the new one. Events verify against
+	// the previous secret for another 24 hours.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/secret/rotate (the `DeliveryRotateSecret` operationId).
+	DeliveryRotateSecret(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryTestDestination Test
+	//
+	// Checks the destination end to end. Storage has a small file written and deleted; a
+	// webhook receives a `database.test` event. Allow 90 seconds for a server that is slow
+	// to answer.
+	//
+	// The status is `200` whether or not the check passed: read `ok`, and `steps` for the
+	// one that failed. API keys and connected apps share 30 tests an hour per
+	// organization.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/test (the `DeliveryTestDestination` operationId).
+	DeliveryTestDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryWebhookAttempts Webhook attempts
+	//
+	// Returns the events sent to a webhook with the response each one got.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/webhook-attempts (the `DeliveryWebhookAttempts` operationId).
+	DeliveryWebhookAttempts(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryWebhookAttemptsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryResendWebhook Resend
+	//
+	// Sends a webhook event again.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/webhook-attempts/{msg_id}/resend (the `DeliveryResendWebhook` operationId).
+	DeliveryResendWebhook(ctx context.Context, id DeliveryDestinationIDParam, msgID DeliveryMessageIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeliveryHistory History
+	//
+	// Returns the deliveries and failures of every destination from the last 90 days, most
+	// recent first.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Corresponds with GET /api/v1/iam/delivery/history (the `DeliveryHistory` operationId).
+	DeliveryHistory(ctx context.Context, params *DeliveryHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountIdentity Identity
 	//
@@ -2448,6 +3656,114 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/iam/org/members (the `AccountOrgMembers` operationId).
 	AccountOrgMembers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageSeries Series
+	//
+	// Returns the number of requests the organization made in each interval of a period.
+	// Intervals are hours for a period of up to 14 days, and days for a longer one. The
+	// default period is the last 30 days.
+	//
+	// Without `by`, the counts are the ones the quota and invoices use, and `exact` is
+	// `true` for a period that starts within the last 90 days. With `by`, the counts come
+	// from the request log, which includes refused requests.
+	//
+	// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+	//
+	// Corresponds with GET /api/v1/iam/usage (the `UsageSeries` operationId).
+	UsageSeries(ctx context.Context, params *UsageSeriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageListAlerts List alerts
+	//
+	// Returns the organization's usage alerts. A usage alert emails the members of the
+	// organization when usage since the quota last reset, which is `window_start` in
+	// `https://api.internetdata.io/api/v1/entitlement`, reaches a percentage of the quota. Each
+	// member can turn the emails off. New organizations have alerts at 70% and 100%.
+	//
+	// Requires the `usage.read` scope or the `alerts.manage` scope.
+	//
+	// Corresponds with GET /api/v1/iam/usage/alerts (the `UsageListAlerts` operationId).
+	UsageListAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageCreateAlertWithBody Create alert
+	//
+	// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+	// the quota.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+	UsageCreateAlertWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageCreateAlert Create alert
+	//
+	// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+	// the quota.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+	UsageCreateAlert(ctx context.Context, body UsageCreateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageDeleteAlert Delete alert
+	//
+	// Deletes a usage alert. A deleted default alert is not created again.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Corresponds with DELETE /api/v1/iam/usage/alerts/{id} (the `UsageDeleteAlert` operationId).
+	UsageDeleteAlert(ctx context.Context, id UsageAlertIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageUpdateAlertWithBody Update alert
+	//
+	// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+	UsageUpdateAlertWithBody(ctx context.Context, id UsageAlertIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageUpdateAlert Update alert
+	//
+	// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+	UsageUpdateAlert(ctx context.Context, id UsageAlertIDParam, body UsageUpdateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UsageTop Top values
+	//
+	// Returns the most frequent values of one property of the organization's requests, or
+	// of the addresses it looked up.
+	//
+	// | `by` | Counts |
+	// |---|---|
+	// | `status`, `key` | Requests, by response status or by API key |
+	// | `client_ip`, `user_agent` | Requests, by source. The 50 most frequent values, with a null `total` |
+	// | `dataset` | Address lookups, by the dataset the address is in. One address can count in several |
+	// | `country`, `asn`, `company_type` | Address lookups, by a property of the address |
+	// | `kind` | All lookups, by type: address, AS number or domain |
+	//
+	// Lookups are classified once a day, for the previous UTC day. `through` is the last
+	// day included.
+	//
+	// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+	//
+	// Corresponds with GET /api/v1/iam/usage/top (the `UsageTop` operationId).
+	UsageTop(ctx context.Context, params *UsageTopParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DatabaseChecksumV2 Checksums
 	//
@@ -2887,6 +4203,46 @@ func (c *Client) AccountCreateApikey(ctx context.Context, body AccountCreateApik
 	return c.Client.Do(req)
 }
 
+// AccountRevokeSelf Revoke self
+//
+// Revokes the API key that makes the request. Keys it created are not
+// revoked.
+//
+// Needs an API key with the `apikeys.create` scope.
+//
+// Corresponds with POST /api/v1/iam/apikeys/self/revoke (the `AccountRevokeSelf` operationId).
+func (c *Client) AccountRevokeSelf(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAccountRevokeSelfRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AccountRotateSelf Rotate self
+//
+// Replaces the secret of the API key that makes the request and returns
+// the new one. The previous secret stops working immediately.
+//
+// Needs an API key with the `apikeys.create` scope.
+//
+// Corresponds with POST /api/v1/iam/apikeys/self/rotate (the `AccountRotateSelf` operationId).
+func (c *Client) AccountRotateSelf(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAccountRotateSelfRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AccountRevealApikey Reveal
 //
 // Returns an existing key's secret.
@@ -2945,6 +4301,476 @@ func (c *Client) AccountRevokeApikey(ctx context.Context, id ApikeyIDParam, reqE
 // Corresponds with POST /api/v1/iam/apikeys/{id}/rotate (the `AccountRotateApikey` operationId).
 func (c *Client) AccountRotateApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAccountRotateApikeyRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BillingPlans Plans
+//
+// Returns the plans on sale with their prices, the plan the organization is on, and a payment
+// link for each price.
+//
+// A payment link opens the console, where a member with permission to manage billing signs in,
+// reviews the charge and pays. It is bound to the organization of the credential. No request to
+// this API makes a payment.
+//
+// Any active API key can make this request, whatever its scopes. An OAuth token requires the
+// `org.read` scope.
+//
+// Corresponds with GET /api/v1/iam/billing/plans (the `BillingPlans` operationId).
+func (c *Client) BillingPlans(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBillingPlansRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryListDestinations List
+//
+// Lists your organization's delivery destinations with their health, and the limit for
+// each kind.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations (the `DeliveryListDestinations` operationId).
+func (c *Client) DeliveryListDestinations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryListDestinationsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryCreateDestinationWithBody Create
+//
+// Creates a destination: a webhook that is told about each new build, or storage of
+// yours that each new build is written to. A new destination is a draft, and a draft
+// receives nothing.
+//
+// Only `kind` and `name` are required. Everything Update takes can be included, and an
+// invalid field creates nothing.
+//
+// The response tells you what to do outside this API. `setup` carries the IAM policies
+// for Amazon S3, the service account and verification file for Google Cloud Storage,
+// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+// `destination.next` is the step to take from there.
+//
+// An S3 role can be named before it exists: send the ARN it will have, then create it
+// with `setup.trust_policy`.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+func (c *Client) DeliveryCreateDestinationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryCreateDestinationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryCreateDestination Create
+//
+// Creates a destination: a webhook that is told about each new build, or storage of
+// yours that each new build is written to. A new destination is a draft, and a draft
+// receives nothing.
+//
+// Only `kind` and `name` are required. Everything Update takes can be included, and an
+// invalid field creates nothing.
+//
+// The response tells you what to do outside this API. `setup` carries the IAM policies
+// for Amazon S3, the service account and verification file for Google Cloud Storage,
+// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+// `destination.next` is the step to take from there.
+//
+// An S3 role can be named before it exists: send the ARN it will have, then create it
+// with `setup.trust_policy`.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+func (c *Client) DeliveryCreateDestination(ctx context.Context, body DeliveryCreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryCreateDestinationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryDeleteDestination Delete
+//
+// Deletes a destination. Nothing more is delivered to it, and files already delivered
+// are not touched.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with DELETE /api/v1/iam/delivery/destinations/{id} (the `DeliveryDeleteDestination` operationId).
+func (c *Client) DeliveryDeleteDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryDeleteDestinationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryGetDestination Get
+//
+// Returns one destination and the `setup` your side needs for it.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id} (the `DeliveryGetDestination` operationId).
+func (c *Client) DeliveryGetDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryGetDestinationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryUpdateDestinationWithBody Update
+//
+// Updates a destination. Fields you leave out keep their values, but `config` replaces
+// the whole of the old one.
+//
+// A new location or credential returns the destination to a draft, which delivers
+// again after a passing Test and an Activate.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+func (c *Client) DeliveryUpdateDestinationWithBody(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryUpdateDestinationRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryUpdateDestination Update
+//
+// Updates a destination. Fields you leave out keep their values, but `config` replaces
+// the whole of the old one.
+//
+// A new location or credential returns the destination to a draft, which delivers
+// again after a passing Test and an Activate.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+func (c *Client) DeliveryUpdateDestination(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryUpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryUpdateDestinationRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryActivateDestination Activate
+//
+// Activates a draft. Delivery starts within about a minute with the current build of
+// each database, and continues with every build after it.
+//
+// A draft can be activated once it has databases selected and Test has passed on its
+// present settings. When a key or a connected app set the destination up, the members
+// who manage deliveries are emailed.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/activate (the `DeliveryActivateDestination` operationId).
+func (c *Client) DeliveryActivateDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryActivateDestinationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryDeliverNowWithBody Deliver now
+//
+// Delivers changed files right away. Set `full` to deliver every file again, at most
+// once an hour for a destination.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+func (c *Client) DeliveryDeliverNowWithBody(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryDeliverNowRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryDeliverNow Deliver now
+//
+// Delivers changed files right away. Set `full` to deliver every file again, at most
+// once an hour for a destination.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+func (c *Client) DeliveryDeliverNow(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryDeliverNowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryDeliverNowRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryDestinationHistory Destination history
+//
+// Returns one destination's deliveries and failures from the last 90 days, most recent
+// first.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/history (the `DeliveryDestinationHistory` operationId).
+func (c *Client) DeliveryDestinationHistory(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryDestinationHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryDestinationHistoryRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryPauseDestination Pause
+//
+// Pauses an active destination. A file being sent at that moment still completes.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/pause (the `DeliveryPauseDestination` operationId).
+func (c *Client) DeliveryPauseDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryPauseDestinationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryResumeDestination Resume
+//
+// Resumes a paused destination and delivers what changed while it was paused. A
+// destination InternetData paused returns `PAUSED_BY_US`: contact support.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/resume (the `DeliveryResumeDestination` operationId).
+func (c *Client) DeliveryResumeDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryResumeDestinationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryRevealSecret Signing secret
+//
+// Returns a webhook's signing secret, which your endpoint verifies each event with.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/secret (the `DeliveryRevealSecret` operationId).
+func (c *Client) DeliveryRevealSecret(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryRevealSecretRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryRotateSecret Rotate secret
+//
+// Replaces a webhook's signing secret and returns the new one. Events verify against
+// the previous secret for another 24 hours.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/secret/rotate (the `DeliveryRotateSecret` operationId).
+func (c *Client) DeliveryRotateSecret(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryRotateSecretRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryTestDestination Test
+//
+// Checks the destination end to end. Storage has a small file written and deleted; a
+// webhook receives a `database.test` event. Allow 90 seconds for a server that is slow
+// to answer.
+//
+// The status is `200` whether or not the check passed: read `ok`, and `steps` for the
+// one that failed. API keys and connected apps share 30 tests an hour per
+// organization.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/test (the `DeliveryTestDestination` operationId).
+func (c *Client) DeliveryTestDestination(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryTestDestinationRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryWebhookAttempts Webhook attempts
+//
+// Returns the events sent to a webhook with the response each one got.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/webhook-attempts (the `DeliveryWebhookAttempts` operationId).
+func (c *Client) DeliveryWebhookAttempts(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryWebhookAttemptsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryWebhookAttemptsRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryResendWebhook Resend
+//
+// Sends a webhook event again.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/webhook-attempts/{msg_id}/resend (the `DeliveryResendWebhook` operationId).
+func (c *Client) DeliveryResendWebhook(ctx context.Context, id DeliveryDestinationIDParam, msgID DeliveryMessageIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryResendWebhookRequest(c.Server, id, msgID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeliveryHistory History
+//
+// Returns the deliveries and failures of every destination from the last 90 days, most
+// recent first.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Corresponds with GET /api/v1/iam/delivery/history (the `DeliveryHistory` operationId).
+func (c *Client) DeliveryHistory(ctx context.Context, params *DeliveryHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeliveryHistoryRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3019,6 +4845,194 @@ func (c *Client) AccountOrg(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /api/v1/iam/org/members (the `AccountOrgMembers` operationId).
 func (c *Client) AccountOrgMembers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAccountOrgMembersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageSeries Series
+//
+// Returns the number of requests the organization made in each interval of a period.
+// Intervals are hours for a period of up to 14 days, and days for a longer one. The
+// default period is the last 30 days.
+//
+// Without `by`, the counts are the ones the quota and invoices use, and `exact` is
+// `true` for a period that starts within the last 90 days. With `by`, the counts come
+// from the request log, which includes refused requests.
+//
+// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+//
+// Corresponds with GET /api/v1/iam/usage (the `UsageSeries` operationId).
+func (c *Client) UsageSeries(ctx context.Context, params *UsageSeriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageSeriesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageListAlerts List alerts
+//
+// Returns the organization's usage alerts. A usage alert emails the members of the
+// organization when usage since the quota last reset, which is `window_start` in
+// `https://api.internetdata.io/api/v1/entitlement`, reaches a percentage of the quota. Each
+// member can turn the emails off. New organizations have alerts at 70% and 100%.
+//
+// Requires the `usage.read` scope or the `alerts.manage` scope.
+//
+// Corresponds with GET /api/v1/iam/usage/alerts (the `UsageListAlerts` operationId).
+func (c *Client) UsageListAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageListAlertsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageCreateAlertWithBody Create alert
+//
+// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+// the quota.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+func (c *Client) UsageCreateAlertWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageCreateAlertRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageCreateAlert Create alert
+//
+// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+// the quota.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+func (c *Client) UsageCreateAlert(ctx context.Context, body UsageCreateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageCreateAlertRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageDeleteAlert Delete alert
+//
+// Deletes a usage alert. A deleted default alert is not created again.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Corresponds with DELETE /api/v1/iam/usage/alerts/{id} (the `UsageDeleteAlert` operationId).
+func (c *Client) UsageDeleteAlert(ctx context.Context, id UsageAlertIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageDeleteAlertRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageUpdateAlertWithBody Update alert
+//
+// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+func (c *Client) UsageUpdateAlertWithBody(ctx context.Context, id UsageAlertIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageUpdateAlertRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageUpdateAlert Update alert
+//
+// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+func (c *Client) UsageUpdateAlert(ctx context.Context, id UsageAlertIDParam, body UsageUpdateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageUpdateAlertRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UsageTop Top values
+//
+// Returns the most frequent values of one property of the organization's requests, or
+// of the addresses it looked up.
+//
+// | `by` | Counts |
+// |---|---|
+// | `status`, `key` | Requests, by response status or by API key |
+// | `client_ip`, `user_agent` | Requests, by source. The 50 most frequent values, with a null `total` |
+// | `dataset` | Address lookups, by the dataset the address is in. One address can count in several |
+// | `country`, `asn`, `company_type` | Address lookups, by a property of the address |
+// | `kind` | All lookups, by type: address, AS number or domain |
+//
+// Lookups are classified once a day, for the previous UTC day. `through` is the last
+// day included.
+//
+// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+//
+// Corresponds with GET /api/v1/iam/usage/top (the `UsageTop` operationId).
+func (c *Client) UsageTop(ctx context.Context, params *UsageTopParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUsageTopRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3647,6 +5661,60 @@ func NewAccountCreateApikeyRequestWithBody(server string, contentType string, bo
 	return req, nil
 }
 
+// NewAccountRevokeSelfRequest constructs an http.Request for the AccountRevokeSelf method
+func NewAccountRevokeSelfRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/apikeys/self/revoke")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAccountRotateSelfRequest constructs an http.Request for the AccountRotateSelf method
+func NewAccountRotateSelfRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/apikeys/self/rotate")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAccountRevealApikeyRequest constructs an http.Request for the AccountRevealApikey method
 func NewAccountRevealApikeyRequest(server string, id ApikeyIDParam) (*http.Request, error) {
 	var err error
@@ -3749,6 +5817,719 @@ func NewAccountRotateApikeyRequest(server string, id ApikeyIDParam) (*http.Reque
 	return req, nil
 }
 
+// NewBillingPlansRequest constructs an http.Request for the BillingPlans method
+func NewBillingPlansRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/billing/plans")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryListDestinationsRequest constructs an http.Request for the DeliveryListDestinations method
+func NewDeliveryListDestinationsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryCreateDestinationRequest calls the generic DeliveryCreateDestination builder with application/json body
+func NewDeliveryCreateDestinationRequest(server string, body DeliveryCreateDestinationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeliveryCreateDestinationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDeliveryCreateDestinationRequestWithBody constructs an http.Request for the DeliveryCreateDestination method, with any body, and a specified content type
+func NewDeliveryCreateDestinationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeliveryDeleteDestinationRequest constructs an http.Request for the DeliveryDeleteDestination method
+func NewDeliveryDeleteDestinationRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryGetDestinationRequest constructs an http.Request for the DeliveryGetDestination method
+func NewDeliveryGetDestinationRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryUpdateDestinationRequest calls the generic DeliveryUpdateDestination builder with application/json body
+func NewDeliveryUpdateDestinationRequest(server string, id DeliveryDestinationIDParam, body DeliveryUpdateDestinationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeliveryUpdateDestinationRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewDeliveryUpdateDestinationRequestWithBody constructs an http.Request for the DeliveryUpdateDestination method, with any body, and a specified content type
+func NewDeliveryUpdateDestinationRequestWithBody(server string, id DeliveryDestinationIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeliveryActivateDestinationRequest constructs an http.Request for the DeliveryActivateDestination method
+func NewDeliveryActivateDestinationRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/activate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryDeliverNowRequest calls the generic DeliveryDeliverNow builder with application/json body
+func NewDeliveryDeliverNowRequest(server string, id DeliveryDestinationIDParam, body DeliveryDeliverNowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeliveryDeliverNowRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewDeliveryDeliverNowRequestWithBody constructs an http.Request for the DeliveryDeliverNow method, with any body, and a specified content type
+func NewDeliveryDeliverNowRequestWithBody(server string, id DeliveryDestinationIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/deliver", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeliveryDestinationHistoryRequest constructs an http.Request for the DeliveryDestinationHistory method
+func NewDeliveryDestinationHistoryRequest(server string, id DeliveryDestinationIDParam, params *DeliveryDestinationHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_size", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryPauseDestinationRequest constructs an http.Request for the DeliveryPauseDestination method
+func NewDeliveryPauseDestinationRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/pause", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryResumeDestinationRequest constructs an http.Request for the DeliveryResumeDestination method
+func NewDeliveryResumeDestinationRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/resume", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryRevealSecretRequest constructs an http.Request for the DeliveryRevealSecret method
+func NewDeliveryRevealSecretRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/secret", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryRotateSecretRequest constructs an http.Request for the DeliveryRotateSecret method
+func NewDeliveryRotateSecretRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/secret/rotate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryTestDestinationRequest constructs an http.Request for the DeliveryTestDestination method
+func NewDeliveryTestDestinationRequest(server string, id DeliveryDestinationIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/test", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryWebhookAttemptsRequest constructs an http.Request for the DeliveryWebhookAttempts method
+func NewDeliveryWebhookAttemptsRequest(server string, id DeliveryDestinationIDParam, params *DeliveryWebhookAttemptsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/webhook-attempts", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Iterator != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "iterator", *params.Iterator, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryResendWebhookRequest constructs an http.Request for the DeliveryResendWebhook method
+func NewDeliveryResendWebhookRequest(server string, id DeliveryDestinationIDParam, msgID DeliveryMessageIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "msg_id", msgID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/destinations/%s/webhook-attempts/%s/resend", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeliveryHistoryRequest constructs an http.Request for the DeliveryHistory method
+func NewDeliveryHistoryRequest(server string, params *DeliveryHistoryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/delivery/history")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_size", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAccountIdentityRequest constructs an http.Request for the AccountIdentity method
 func NewAccountIdentityRequest(server string) (*http.Request, error) {
 	var err error
@@ -3820,6 +6601,306 @@ func NewAccountOrgMembersRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUsageSeriesRequest constructs an http.Request for the UsageSeries method
+func NewUsageSeriesRequest(server string, params *UsageSeriesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/usage")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.By != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "by", *params.By, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUsageListAlertsRequest constructs an http.Request for the UsageListAlerts method
+func NewUsageListAlertsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/usage/alerts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUsageCreateAlertRequest calls the generic UsageCreateAlert builder with application/json body
+func NewUsageCreateAlertRequest(server string, body UsageCreateAlertJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUsageCreateAlertRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUsageCreateAlertRequestWithBody constructs an http.Request for the UsageCreateAlert method, with any body, and a specified content type
+func NewUsageCreateAlertRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/usage/alerts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUsageDeleteAlertRequest constructs an http.Request for the UsageDeleteAlert method
+func NewUsageDeleteAlertRequest(server string, id UsageAlertIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/usage/alerts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUsageUpdateAlertRequest calls the generic UsageUpdateAlert builder with application/json body
+func NewUsageUpdateAlertRequest(server string, id UsageAlertIDParam, body UsageUpdateAlertJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUsageUpdateAlertRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUsageUpdateAlertRequestWithBody constructs an http.Request for the UsageUpdateAlert method, with any body, and a specified content type
+func NewUsageUpdateAlertRequestWithBody(server string, id UsageAlertIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/usage/alerts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUsageTopRequest constructs an http.Request for the UsageTop method
+func NewUsageTopRequest(server string, params *UsageTopParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/iam/usage/top")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "by", params.By, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -4730,6 +7811,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/iam/apikeys (the `AccountCreateApikey` operationId).
 	AccountCreateApikeyWithResponse(ctx context.Context, body AccountCreateApikeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AccountCreateApikeyResponse, error)
 
+	// AccountRevokeSelfWithResponse Revoke self
+	//
+	// Revokes the API key that makes the request. Keys it created are not
+	// revoked.
+	//
+	// Needs an API key with the `apikeys.create` scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/apikeys/self/revoke (the `AccountRevokeSelf` operationId).
+	AccountRevokeSelfWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AccountRevokeSelfResponse, error)
+
+	// AccountRotateSelfWithResponse Rotate self
+	//
+	// Replaces the secret of the API key that makes the request and returns
+	// the new one. The previous secret stops working immediately.
+	//
+	// Needs an API key with the `apikeys.create` scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/apikeys/self/rotate (the `AccountRotateSelf` operationId).
+	AccountRotateSelfWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AccountRotateSelfResponse, error)
+
 	// AccountRevealApikeyWithResponse Reveal
 	//
 	// Returns an existing key's secret.
@@ -4773,6 +7878,304 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/iam/apikeys/{id}/rotate (the `AccountRotateApikey` operationId).
 	AccountRotateApikeyWithResponse(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*AccountRotateApikeyResponse, error)
+
+	// BillingPlansWithResponse Plans
+	//
+	// Returns the plans on sale with their prices, the plan the organization is on, and a payment
+	// link for each price.
+	//
+	// A payment link opens the console, where a member with permission to manage billing signs in,
+	// reviews the charge and pays. It is bound to the organization of the credential. No request to
+	// this API makes a payment.
+	//
+	// Any active API key can make this request, whatever its scopes. An OAuth token requires the
+	// `org.read` scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/billing/plans (the `BillingPlans` operationId).
+	BillingPlansWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BillingPlansResponse, error)
+
+	// DeliveryListDestinationsWithResponse List
+	//
+	// Lists your organization's delivery destinations with their health, and the limit for
+	// each kind.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations (the `DeliveryListDestinations` operationId).
+	DeliveryListDestinationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeliveryListDestinationsResponse, error)
+
+	// DeliveryCreateDestinationWithBodyWithResponse Create
+	//
+	// Creates a destination: a webhook that is told about each new build, or storage of
+	// yours that each new build is written to. A new destination is a draft, and a draft
+	// receives nothing.
+	//
+	// Only `kind` and `name` are required. Everything Update takes can be included, and an
+	// invalid field creates nothing.
+	//
+	// The response tells you what to do outside this API. `setup` carries the IAM policies
+	// for Amazon S3, the service account and verification file for Google Cloud Storage,
+	// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+	// `destination.next` is the step to take from there.
+	//
+	// An S3 role can be named before it exists: send the ARN it will have, then create it
+	// with `setup.trust_policy`.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+	DeliveryCreateDestinationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeliveryCreateDestinationResponse, error)
+
+	// DeliveryCreateDestinationWithResponse Create
+	//
+	// Creates a destination: a webhook that is told about each new build, or storage of
+	// yours that each new build is written to. A new destination is a draft, and a draft
+	// receives nothing.
+	//
+	// Only `kind` and `name` are required. Everything Update takes can be included, and an
+	// invalid field creates nothing.
+	//
+	// The response tells you what to do outside this API. `setup` carries the IAM policies
+	// for Amazon S3, the service account and verification file for Google Cloud Storage,
+	// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+	// `destination.next` is the step to take from there.
+	//
+	// An S3 role can be named before it exists: send the ARN it will have, then create it
+	// with `setup.trust_policy`.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+	DeliveryCreateDestinationWithResponse(ctx context.Context, body DeliveryCreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeliveryCreateDestinationResponse, error)
+
+	// DeliveryDeleteDestinationWithResponse Delete
+	//
+	// Deletes a destination. Nothing more is delivered to it, and files already delivered
+	// are not touched.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/iam/delivery/destinations/{id} (the `DeliveryDeleteDestination` operationId).
+	DeliveryDeleteDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryDeleteDestinationResponse, error)
+
+	// DeliveryGetDestinationWithResponse Get
+	//
+	// Returns one destination and the `setup` your side needs for it.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id} (the `DeliveryGetDestination` operationId).
+	DeliveryGetDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryGetDestinationResponse, error)
+
+	// DeliveryUpdateDestinationWithBodyWithResponse Update
+	//
+	// Updates a destination. Fields you leave out keep their values, but `config` replaces
+	// the whole of the old one.
+	//
+	// A new location or credential returns the destination to a draft, which delivers
+	// again after a passing Test and an Activate.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+	DeliveryUpdateDestinationWithBodyWithResponse(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeliveryUpdateDestinationResponse, error)
+
+	// DeliveryUpdateDestinationWithResponse Update
+	//
+	// Updates a destination. Fields you leave out keep their values, but `config` replaces
+	// the whole of the old one.
+	//
+	// A new location or credential returns the destination to a draft, which delivers
+	// again after a passing Test and an Activate.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+	DeliveryUpdateDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryUpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeliveryUpdateDestinationResponse, error)
+
+	// DeliveryActivateDestinationWithResponse Activate
+	//
+	// Activates a draft. Delivery starts within about a minute with the current build of
+	// each database, and continues with every build after it.
+	//
+	// A draft can be activated once it has databases selected and Test has passed on its
+	// present settings. When a key or a connected app set the destination up, the members
+	// who manage deliveries are emailed.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/activate (the `DeliveryActivateDestination` operationId).
+	DeliveryActivateDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryActivateDestinationResponse, error)
+
+	// DeliveryDeliverNowWithBodyWithResponse Deliver now
+	//
+	// Delivers changed files right away. Set `full` to deliver every file again, at most
+	// once an hour for a destination.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+	DeliveryDeliverNowWithBodyWithResponse(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeliveryDeliverNowResponse, error)
+
+	// DeliveryDeliverNowWithResponse Deliver now
+	//
+	// Delivers changed files right away. Set `full` to deliver every file again, at most
+	// once an hour for a destination.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+	DeliveryDeliverNowWithResponse(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryDeliverNowJSONRequestBody, reqEditors ...RequestEditorFn) (*DeliveryDeliverNowResponse, error)
+
+	// DeliveryDestinationHistoryWithResponse Destination history
+	//
+	// Returns one destination's deliveries and failures from the last 90 days, most recent
+	// first.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/history (the `DeliveryDestinationHistory` operationId).
+	DeliveryDestinationHistoryWithResponse(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryDestinationHistoryParams, reqEditors ...RequestEditorFn) (*DeliveryDestinationHistoryResponse, error)
+
+	// DeliveryPauseDestinationWithResponse Pause
+	//
+	// Pauses an active destination. A file being sent at that moment still completes.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/pause (the `DeliveryPauseDestination` operationId).
+	DeliveryPauseDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryPauseDestinationResponse, error)
+
+	// DeliveryResumeDestinationWithResponse Resume
+	//
+	// Resumes a paused destination and delivers what changed while it was paused. A
+	// destination InternetData paused returns `PAUSED_BY_US`: contact support.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/resume (the `DeliveryResumeDestination` operationId).
+	DeliveryResumeDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryResumeDestinationResponse, error)
+
+	// DeliveryRevealSecretWithResponse Signing secret
+	//
+	// Returns a webhook's signing secret, which your endpoint verifies each event with.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/secret (the `DeliveryRevealSecret` operationId).
+	DeliveryRevealSecretWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryRevealSecretResponse, error)
+
+	// DeliveryRotateSecretWithResponse Rotate secret
+	//
+	// Replaces a webhook's signing secret and returns the new one. Events verify against
+	// the previous secret for another 24 hours.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/secret/rotate (the `DeliveryRotateSecret` operationId).
+	DeliveryRotateSecretWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryRotateSecretResponse, error)
+
+	// DeliveryTestDestinationWithResponse Test
+	//
+	// Checks the destination end to end. Storage has a small file written and deleted; a
+	// webhook receives a `database.test` event. Allow 90 seconds for a server that is slow
+	// to answer.
+	//
+	// The status is `200` whether or not the check passed: read `ok`, and `steps` for the
+	// one that failed. API keys and connected apps share 30 tests an hour per
+	// organization.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/test (the `DeliveryTestDestination` operationId).
+	DeliveryTestDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryTestDestinationResponse, error)
+
+	// DeliveryWebhookAttemptsWithResponse Webhook attempts
+	//
+	// Returns the events sent to a webhook with the response each one got.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/webhook-attempts (the `DeliveryWebhookAttempts` operationId).
+	DeliveryWebhookAttemptsWithResponse(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryWebhookAttemptsParams, reqEditors ...RequestEditorFn) (*DeliveryWebhookAttemptsResponse, error)
+
+	// DeliveryResendWebhookWithResponse Resend
+	//
+	// Sends a webhook event again.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/webhook-attempts/{msg_id}/resend (the `DeliveryResendWebhook` operationId).
+	DeliveryResendWebhookWithResponse(ctx context.Context, id DeliveryDestinationIDParam, msgID DeliveryMessageIDParam, reqEditors ...RequestEditorFn) (*DeliveryResendWebhookResponse, error)
+
+	// DeliveryHistoryWithResponse History
+	//
+	// Returns the deliveries and failures of every destination from the last 90 days, most
+	// recent first.
+	//
+	// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+	// database delivery, which asks for the same permission of you.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/delivery/history (the `DeliveryHistory` operationId).
+	DeliveryHistoryWithResponse(ctx context.Context, params *DeliveryHistoryParams, reqEditors ...RequestEditorFn) (*DeliveryHistoryResponse, error)
 
 	// AccountIdentityWithResponse Identity
 	//
@@ -4823,6 +8226,122 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/iam/org/members (the `AccountOrgMembers` operationId).
 	AccountOrgMembersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AccountOrgMembersResponse, error)
+
+	// UsageSeriesWithResponse Series
+	//
+	// Returns the number of requests the organization made in each interval of a period.
+	// Intervals are hours for a period of up to 14 days, and days for a longer one. The
+	// default period is the last 30 days.
+	//
+	// Without `by`, the counts are the ones the quota and invoices use, and `exact` is
+	// `true` for a period that starts within the last 90 days. With `by`, the counts come
+	// from the request log, which includes refused requests.
+	//
+	// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/usage (the `UsageSeries` operationId).
+	UsageSeriesWithResponse(ctx context.Context, params *UsageSeriesParams, reqEditors ...RequestEditorFn) (*UsageSeriesResponse, error)
+
+	// UsageListAlertsWithResponse List alerts
+	//
+	// Returns the organization's usage alerts. A usage alert emails the members of the
+	// organization when usage since the quota last reset, which is `window_start` in
+	// `https://api.internetdata.io/api/v1/entitlement`, reaches a percentage of the quota. Each
+	// member can turn the emails off. New organizations have alerts at 70% and 100%.
+	//
+	// Requires the `usage.read` scope or the `alerts.manage` scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/usage/alerts (the `UsageListAlerts` operationId).
+	UsageListAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UsageListAlertsResponse, error)
+
+	// UsageCreateAlertWithBodyWithResponse Create alert
+	//
+	// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+	// the quota.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+	UsageCreateAlertWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UsageCreateAlertResponse, error)
+
+	// UsageCreateAlertWithResponse Create alert
+	//
+	// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+	// the quota.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+	UsageCreateAlertWithResponse(ctx context.Context, body UsageCreateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*UsageCreateAlertResponse, error)
+
+	// UsageDeleteAlertWithResponse Delete alert
+	//
+	// Deletes a usage alert. A deleted default alert is not created again.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/iam/usage/alerts/{id} (the `UsageDeleteAlert` operationId).
+	UsageDeleteAlertWithResponse(ctx context.Context, id UsageAlertIDParam, reqEditors ...RequestEditorFn) (*UsageDeleteAlertResponse, error)
+
+	// UsageUpdateAlertWithBodyWithResponse Update alert
+	//
+	// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+	UsageUpdateAlertWithBodyWithResponse(ctx context.Context, id UsageAlertIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UsageUpdateAlertResponse, error)
+
+	// UsageUpdateAlertWithResponse Update alert
+	//
+	// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+	//
+	// Requires the `alerts.manage` scope. A member with permission to change organization
+	// settings grants it to an API key as Manage usage alerts.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+	UsageUpdateAlertWithResponse(ctx context.Context, id UsageAlertIDParam, body UsageUpdateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*UsageUpdateAlertResponse, error)
+
+	// UsageTopWithResponse Top values
+	//
+	// Returns the most frequent values of one property of the organization's requests, or
+	// of the addresses it looked up.
+	//
+	// | `by` | Counts |
+	// |---|---|
+	// | `status`, `key` | Requests, by response status or by API key |
+	// | `client_ip`, `user_agent` | Requests, by source. The 50 most frequent values, with a null `total` |
+	// | `dataset` | Address lookups, by the dataset the address is in. One address can count in several |
+	// | `country`, `asn`, `company_type` | Address lookups, by a property of the address |
+	// | `kind` | All lookups, by type: address, AS number or domain |
+	//
+	// Lookups are classified once a day, for the previous UTC day. `through` is the last
+	// day included.
+	//
+	// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/iam/usage/top (the `UsageTop` operationId).
+	UsageTopWithResponse(ctx context.Context, params *UsageTopParams, reqEditors ...RequestEditorFn) (*UsageTopResponse, error)
 
 	// DatabaseChecksumV2WithResponse Checksums
 	//
@@ -5376,6 +8895,116 @@ func (r AccountCreateApikeyResponse) ContentType() string {
 	return ""
 }
 
+type AccountRevokeSelfResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountRc
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AccountRevokeSelfResponse) GetJSON200() *AccountRc {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AccountRevokeSelfResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AccountRevokeSelfResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r AccountRevokeSelfResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AccountRevokeSelfResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AccountRevokeSelfResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AccountRevokeSelfResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AccountRotateSelfResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountCreatedApikey
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AccountRotateSelfResponse) GetJSON200() *AccountCreatedApikey {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AccountRotateSelfResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AccountRotateSelfResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r AccountRotateSelfResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AccountRotateSelfResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AccountRotateSelfResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AccountRotateSelfResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AccountRevealApikeyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5562,6 +9191,1144 @@ func (r AccountRotateApikeyResponse) ContentType() string {
 	return ""
 }
 
+type BillingPlansResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BillingPlans
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *UsageInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BillingPlansResponse) GetJSON200() *BillingPlans {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r BillingPlansResponse) GetJSON400() *UsageInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r BillingPlansResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r BillingPlansResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r BillingPlansResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BillingPlansResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BillingPlansResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BillingPlansResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryListDestinationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryDestinationList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryListDestinationsResponse) GetJSON200() *DeliveryDestinationList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryListDestinationsResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryListDestinationsResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryListDestinationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryListDestinationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryListDestinationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryListDestinationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryCreateDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DeliveryDestinationResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *DeliveryInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r DeliveryCreateDestinationResponse) GetJSON201() *DeliveryDestinationResult {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeliveryCreateDestinationResponse) GetJSON400() *DeliveryInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryCreateDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryCreateDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryCreateDestinationResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryCreateDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryCreateDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryCreateDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryCreateDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryDeleteDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountRc
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryDeleteDestinationResponse) GetJSON200() *AccountRc {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryDeleteDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryDeleteDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryDeleteDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryDeleteDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryDeleteDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryDeleteDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryDeleteDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryGetDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryDestinationResult
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryGetDestinationResponse) GetJSON200() *DeliveryDestinationResult {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryGetDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryGetDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryGetDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryGetDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryGetDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryGetDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryGetDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryUpdateDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryDestinationResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *DeliveryInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryUpdateDestinationResponse) GetJSON200() *DeliveryDestinationResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeliveryUpdateDestinationResponse) GetJSON400() *DeliveryInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryUpdateDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryUpdateDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryUpdateDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryUpdateDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryUpdateDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryUpdateDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryUpdateDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryActivateDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryDestinationResult
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryActivateDestinationResponse) GetJSON200() *DeliveryDestinationResult {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryActivateDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryActivateDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryActivateDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryActivateDestinationResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryActivateDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryActivateDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryActivateDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryActivateDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryDeliverNowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryNowResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *DeliveryInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *DeliveryTooSoon
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON200() *DeliveryNowResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON400() *DeliveryInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeliveryDeliverNowResponse) GetJSON429() *DeliveryTooSoon {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryDeliverNowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryDeliverNowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryDeliverNowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryDeliverNowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryDestinationHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryHistory
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryDestinationHistoryResponse) GetJSON200() *DeliveryHistory {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryDestinationHistoryResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryDestinationHistoryResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryDestinationHistoryResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryDestinationHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryDestinationHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryDestinationHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryDestinationHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryPauseDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryDestinationResult
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryPauseDestinationResponse) GetJSON200() *DeliveryDestinationResult {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryPauseDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryPauseDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryPauseDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryPauseDestinationResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryPauseDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryPauseDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryPauseDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryPauseDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryResumeDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryDestinationResult
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryResumeDestinationResponse) GetJSON200() *DeliveryDestinationResult {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryResumeDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryResumeDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryResumeDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryResumeDestinationResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryResumeDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryResumeDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryResumeDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryResumeDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryRevealSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliverySecret
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryRevealSecretResponse) GetJSON200() *DeliverySecret {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryRevealSecretResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryRevealSecretResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryRevealSecretResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryRevealSecretResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryRevealSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryRevealSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryRevealSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryRevealSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryRotateSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryRotatedSecret
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryRotateSecretResponse) GetJSON200() *DeliveryRotatedSecret {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryRotateSecretResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryRotateSecretResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryRotateSecretResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryRotateSecretResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryRotateSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryRotateSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryRotateSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryRotateSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryTestDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryTestResult
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *DeliveryTooSoon
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryTestDestinationResponse) GetJSON200() *DeliveryTestResult {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryTestDestinationResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryTestDestinationResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryTestDestinationResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DeliveryTestDestinationResponse) GetJSON429() *DeliveryTooSoon {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryTestDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryTestDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryTestDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryTestDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryWebhookAttemptsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryWebhookAttempts
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *DeliveryInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryWebhookAttemptsResponse) GetJSON200() *DeliveryWebhookAttempts {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeliveryWebhookAttemptsResponse) GetJSON400() *DeliveryInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryWebhookAttemptsResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryWebhookAttemptsResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryWebhookAttemptsResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryWebhookAttemptsResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryWebhookAttemptsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryWebhookAttemptsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryWebhookAttemptsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryWebhookAttemptsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryResendWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountRc
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *DeliveryNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *DeliveryConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryResendWebhookResponse) GetJSON200() *AccountRc {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryResendWebhookResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryResendWebhookResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeliveryResendWebhookResponse) GetJSON404() *DeliveryNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeliveryResendWebhookResponse) GetJSON409() *DeliveryConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryResendWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryResendWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryResendWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryResendWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeliveryHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeliveryHistory
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeliveryHistoryResponse) GetJSON200() *DeliveryHistory {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeliveryHistoryResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeliveryHistoryResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r DeliveryHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeliveryHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeliveryHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeliveryHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AccountIdentityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5721,6 +10488,406 @@ func (r AccountOrgMembersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AccountOrgMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UsageSeriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Usage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *UsageInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *UsageTooSoon
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UsageSeriesResponse) GetJSON200() *Usage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UsageSeriesResponse) GetJSON400() *UsageInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UsageSeriesResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UsageSeriesResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UsageSeriesResponse) GetJSON429() *UsageTooSoon {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r UsageSeriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UsageSeriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UsageSeriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UsageSeriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UsageListAlertsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UsageAlertList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UsageListAlertsResponse) GetJSON200() *UsageAlertList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UsageListAlertsResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UsageListAlertsResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r UsageListAlertsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UsageListAlertsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UsageListAlertsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UsageListAlertsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UsageCreateAlertResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *UsageAlertResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *UsageInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *UsageAlertConflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r UsageCreateAlertResponse) GetJSON201() *UsageAlertResult {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UsageCreateAlertResponse) GetJSON400() *UsageInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UsageCreateAlertResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UsageCreateAlertResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UsageCreateAlertResponse) GetJSON409() *UsageAlertConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UsageCreateAlertResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UsageCreateAlertResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UsageCreateAlertResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UsageCreateAlertResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UsageDeleteAlertResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountRc
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *UsageAlertNotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UsageDeleteAlertResponse) GetJSON200() *AccountRc {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UsageDeleteAlertResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UsageDeleteAlertResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UsageDeleteAlertResponse) GetJSON404() *UsageAlertNotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UsageDeleteAlertResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UsageDeleteAlertResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UsageDeleteAlertResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UsageDeleteAlertResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UsageUpdateAlertResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UsageAlertResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *UsageInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *UsageAlertNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *UsageAlertConflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UsageUpdateAlertResponse) GetJSON200() *UsageAlertResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UsageUpdateAlertResponse) GetJSON400() *UsageInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UsageUpdateAlertResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UsageUpdateAlertResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UsageUpdateAlertResponse) GetJSON404() *UsageAlertNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UsageUpdateAlertResponse) GetJSON409() *UsageAlertConflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UsageUpdateAlertResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UsageUpdateAlertResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UsageUpdateAlertResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UsageUpdateAlertResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UsageTopResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UsageRanking
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *UsageInvalid
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AccountUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccountForbidden
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *UsageTooSoon
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UsageTopResponse) GetJSON200() *UsageRanking {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UsageTopResponse) GetJSON400() *UsageInvalid {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UsageTopResponse) GetJSON401() *AccountUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UsageTopResponse) GetJSON403() *AccountForbidden {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UsageTopResponse) GetJSON429() *UsageTooSoon {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r UsageTopResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UsageTopResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UsageTopResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UsageTopResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6877,6 +12044,42 @@ func (c *ClientWithResponses) AccountCreateApikeyWithResponse(ctx context.Contex
 	return ParseAccountCreateApikeyResponse(rsp)
 }
 
+// AccountRevokeSelfWithResponse Revoke self
+//
+// Revokes the API key that makes the request. Keys it created are not
+// revoked.
+//
+// Needs an API key with the `apikeys.create` scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/apikeys/self/revoke (the `AccountRevokeSelf` operationId).
+func (c *ClientWithResponses) AccountRevokeSelfWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AccountRevokeSelfResponse, error) {
+	rsp, err := c.AccountRevokeSelf(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAccountRevokeSelfResponse(rsp)
+}
+
+// AccountRotateSelfWithResponse Rotate self
+//
+// Replaces the secret of the API key that makes the request and returns
+// the new one. The previous secret stops working immediately.
+//
+// Needs an API key with the `apikeys.create` scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/apikeys/self/rotate (the `AccountRotateSelf` operationId).
+func (c *ClientWithResponses) AccountRotateSelfWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AccountRotateSelfResponse, error) {
+	rsp, err := c.AccountRotateSelf(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAccountRotateSelfResponse(rsp)
+}
+
 // AccountRevealApikeyWithResponse Reveal
 //
 // Returns an existing key's secret.
@@ -6937,6 +12140,424 @@ func (c *ClientWithResponses) AccountRotateApikeyWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseAccountRotateApikeyResponse(rsp)
+}
+
+// BillingPlansWithResponse Plans
+//
+// Returns the plans on sale with their prices, the plan the organization is on, and a payment
+// link for each price.
+//
+// A payment link opens the console, where a member with permission to manage billing signs in,
+// reviews the charge and pays. It is bound to the organization of the credential. No request to
+// this API makes a payment.
+//
+// Any active API key can make this request, whatever its scopes. An OAuth token requires the
+// `org.read` scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/billing/plans (the `BillingPlans` operationId).
+func (c *ClientWithResponses) BillingPlansWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*BillingPlansResponse, error) {
+	rsp, err := c.BillingPlans(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBillingPlansResponse(rsp)
+}
+
+// DeliveryListDestinationsWithResponse List
+//
+// Lists your organization's delivery destinations with their health, and the limit for
+// each kind.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations (the `DeliveryListDestinations` operationId).
+func (c *ClientWithResponses) DeliveryListDestinationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeliveryListDestinationsResponse, error) {
+	rsp, err := c.DeliveryListDestinations(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryListDestinationsResponse(rsp)
+}
+
+// DeliveryCreateDestinationWithBodyWithResponse Create
+//
+// Creates a destination: a webhook that is told about each new build, or storage of
+// yours that each new build is written to. A new destination is a draft, and a draft
+// receives nothing.
+//
+// Only `kind` and `name` are required. Everything Update takes can be included, and an
+// invalid field creates nothing.
+//
+// The response tells you what to do outside this API. `setup` carries the IAM policies
+// for Amazon S3, the service account and verification file for Google Cloud Storage,
+// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+// `destination.next` is the step to take from there.
+//
+// An S3 role can be named before it exists: send the ARN it will have, then create it
+// with `setup.trust_policy`.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+func (c *ClientWithResponses) DeliveryCreateDestinationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeliveryCreateDestinationResponse, error) {
+	rsp, err := c.DeliveryCreateDestinationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryCreateDestinationResponse(rsp)
+}
+
+// DeliveryCreateDestinationWithResponse Create
+//
+// Creates a destination: a webhook that is told about each new build, or storage of
+// yours that each new build is written to. A new destination is a draft, and a draft
+// receives nothing.
+//
+// Only `kind` and `name` are required. Everything Update takes can be included, and an
+// invalid field creates nothing.
+//
+// The response tells you what to do outside this API. `setup` carries the IAM policies
+// for Amazon S3, the service account and verification file for Google Cloud Storage,
+// or the public key for SFTP, and `signing_secret` is a webhook's secret.
+// `destination.next` is the step to take from there.
+//
+// An S3 role can be named before it exists: send the ARN it will have, then create it
+// with `setup.trust_policy`.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations (the `DeliveryCreateDestination` operationId).
+func (c *ClientWithResponses) DeliveryCreateDestinationWithResponse(ctx context.Context, body DeliveryCreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeliveryCreateDestinationResponse, error) {
+	rsp, err := c.DeliveryCreateDestination(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryCreateDestinationResponse(rsp)
+}
+
+// DeliveryDeleteDestinationWithResponse Delete
+//
+// Deletes a destination. Nothing more is delivered to it, and files already delivered
+// are not touched.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/iam/delivery/destinations/{id} (the `DeliveryDeleteDestination` operationId).
+func (c *ClientWithResponses) DeliveryDeleteDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryDeleteDestinationResponse, error) {
+	rsp, err := c.DeliveryDeleteDestination(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryDeleteDestinationResponse(rsp)
+}
+
+// DeliveryGetDestinationWithResponse Get
+//
+// Returns one destination and the `setup` your side needs for it.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id} (the `DeliveryGetDestination` operationId).
+func (c *ClientWithResponses) DeliveryGetDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryGetDestinationResponse, error) {
+	rsp, err := c.DeliveryGetDestination(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryGetDestinationResponse(rsp)
+}
+
+// DeliveryUpdateDestinationWithBodyWithResponse Update
+//
+// Updates a destination. Fields you leave out keep their values, but `config` replaces
+// the whole of the old one.
+//
+// A new location or credential returns the destination to a draft, which delivers
+// again after a passing Test and an Activate.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+func (c *ClientWithResponses) DeliveryUpdateDestinationWithBodyWithResponse(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeliveryUpdateDestinationResponse, error) {
+	rsp, err := c.DeliveryUpdateDestinationWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryUpdateDestinationResponse(rsp)
+}
+
+// DeliveryUpdateDestinationWithResponse Update
+//
+// Updates a destination. Fields you leave out keep their values, but `config` replaces
+// the whole of the old one.
+//
+// A new location or credential returns the destination to a draft, which delivers
+// again after a passing Test and an Activate.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/iam/delivery/destinations/{id} (the `DeliveryUpdateDestination` operationId).
+func (c *ClientWithResponses) DeliveryUpdateDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryUpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeliveryUpdateDestinationResponse, error) {
+	rsp, err := c.DeliveryUpdateDestination(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryUpdateDestinationResponse(rsp)
+}
+
+// DeliveryActivateDestinationWithResponse Activate
+//
+// Activates a draft. Delivery starts within about a minute with the current build of
+// each database, and continues with every build after it.
+//
+// A draft can be activated once it has databases selected and Test has passed on its
+// present settings. When a key or a connected app set the destination up, the members
+// who manage deliveries are emailed.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/activate (the `DeliveryActivateDestination` operationId).
+func (c *ClientWithResponses) DeliveryActivateDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryActivateDestinationResponse, error) {
+	rsp, err := c.DeliveryActivateDestination(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryActivateDestinationResponse(rsp)
+}
+
+// DeliveryDeliverNowWithBodyWithResponse Deliver now
+//
+// Delivers changed files right away. Set `full` to deliver every file again, at most
+// once an hour for a destination.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+func (c *ClientWithResponses) DeliveryDeliverNowWithBodyWithResponse(ctx context.Context, id DeliveryDestinationIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeliveryDeliverNowResponse, error) {
+	rsp, err := c.DeliveryDeliverNowWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryDeliverNowResponse(rsp)
+}
+
+// DeliveryDeliverNowWithResponse Deliver now
+//
+// Delivers changed files right away. Set `full` to deliver every file again, at most
+// once an hour for a destination.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/deliver (the `DeliveryDeliverNow` operationId).
+func (c *ClientWithResponses) DeliveryDeliverNowWithResponse(ctx context.Context, id DeliveryDestinationIDParam, body DeliveryDeliverNowJSONRequestBody, reqEditors ...RequestEditorFn) (*DeliveryDeliverNowResponse, error) {
+	rsp, err := c.DeliveryDeliverNow(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryDeliverNowResponse(rsp)
+}
+
+// DeliveryDestinationHistoryWithResponse Destination history
+//
+// Returns one destination's deliveries and failures from the last 90 days, most recent
+// first.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/history (the `DeliveryDestinationHistory` operationId).
+func (c *ClientWithResponses) DeliveryDestinationHistoryWithResponse(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryDestinationHistoryParams, reqEditors ...RequestEditorFn) (*DeliveryDestinationHistoryResponse, error) {
+	rsp, err := c.DeliveryDestinationHistory(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryDestinationHistoryResponse(rsp)
+}
+
+// DeliveryPauseDestinationWithResponse Pause
+//
+// Pauses an active destination. A file being sent at that moment still completes.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/pause (the `DeliveryPauseDestination` operationId).
+func (c *ClientWithResponses) DeliveryPauseDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryPauseDestinationResponse, error) {
+	rsp, err := c.DeliveryPauseDestination(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryPauseDestinationResponse(rsp)
+}
+
+// DeliveryResumeDestinationWithResponse Resume
+//
+// Resumes a paused destination and delivers what changed while it was paused. A
+// destination InternetData paused returns `PAUSED_BY_US`: contact support.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/resume (the `DeliveryResumeDestination` operationId).
+func (c *ClientWithResponses) DeliveryResumeDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryResumeDestinationResponse, error) {
+	rsp, err := c.DeliveryResumeDestination(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryResumeDestinationResponse(rsp)
+}
+
+// DeliveryRevealSecretWithResponse Signing secret
+//
+// Returns a webhook's signing secret, which your endpoint verifies each event with.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/secret (the `DeliveryRevealSecret` operationId).
+func (c *ClientWithResponses) DeliveryRevealSecretWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryRevealSecretResponse, error) {
+	rsp, err := c.DeliveryRevealSecret(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryRevealSecretResponse(rsp)
+}
+
+// DeliveryRotateSecretWithResponse Rotate secret
+//
+// Replaces a webhook's signing secret and returns the new one. Events verify against
+// the previous secret for another 24 hours.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/secret/rotate (the `DeliveryRotateSecret` operationId).
+func (c *ClientWithResponses) DeliveryRotateSecretWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryRotateSecretResponse, error) {
+	rsp, err := c.DeliveryRotateSecret(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryRotateSecretResponse(rsp)
+}
+
+// DeliveryTestDestinationWithResponse Test
+//
+// Checks the destination end to end. Storage has a small file written and deleted; a
+// webhook receives a `database.test` event. Allow 90 seconds for a server that is slow
+// to answer.
+//
+// The status is `200` whether or not the check passed: read `ok`, and `steps` for the
+// one that failed. API keys and connected apps share 30 tests an hour per
+// organization.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/test (the `DeliveryTestDestination` operationId).
+func (c *ClientWithResponses) DeliveryTestDestinationWithResponse(ctx context.Context, id DeliveryDestinationIDParam, reqEditors ...RequestEditorFn) (*DeliveryTestDestinationResponse, error) {
+	rsp, err := c.DeliveryTestDestination(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryTestDestinationResponse(rsp)
+}
+
+// DeliveryWebhookAttemptsWithResponse Webhook attempts
+//
+// Returns the events sent to a webhook with the response each one got.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/delivery/destinations/{id}/webhook-attempts (the `DeliveryWebhookAttempts` operationId).
+func (c *ClientWithResponses) DeliveryWebhookAttemptsWithResponse(ctx context.Context, id DeliveryDestinationIDParam, params *DeliveryWebhookAttemptsParams, reqEditors ...RequestEditorFn) (*DeliveryWebhookAttemptsResponse, error) {
+	rsp, err := c.DeliveryWebhookAttempts(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryWebhookAttemptsResponse(rsp)
+}
+
+// DeliveryResendWebhookWithResponse Resend
+//
+// Sends a webhook event again.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/delivery/destinations/{id}/webhook-attempts/{msg_id}/resend (the `DeliveryResendWebhook` operationId).
+func (c *ClientWithResponses) DeliveryResendWebhookWithResponse(ctx context.Context, id DeliveryDestinationIDParam, msgID DeliveryMessageIDParam, reqEditors ...RequestEditorFn) (*DeliveryResendWebhookResponse, error) {
+	rsp, err := c.DeliveryResendWebhook(ctx, id, msgID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryResendWebhookResponse(rsp)
+}
+
+// DeliveryHistoryWithResponse History
+//
+// Returns the deliveries and failures of every destination from the last 90 days, most
+// recent first.
+//
+// Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+// database delivery, which asks for the same permission of you.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/delivery/history (the `DeliveryHistory` operationId).
+func (c *ClientWithResponses) DeliveryHistoryWithResponse(ctx context.Context, params *DeliveryHistoryParams, reqEditors ...RequestEditorFn) (*DeliveryHistoryResponse, error) {
+	rsp, err := c.DeliveryHistory(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeliveryHistoryResponse(rsp)
 }
 
 // AccountIdentityWithResponse Identity
@@ -7005,6 +12626,170 @@ func (c *ClientWithResponses) AccountOrgMembersWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseAccountOrgMembersResponse(rsp)
+}
+
+// UsageSeriesWithResponse Series
+//
+// Returns the number of requests the organization made in each interval of a period.
+// Intervals are hours for a period of up to 14 days, and days for a longer one. The
+// default period is the last 30 days.
+//
+// Without `by`, the counts are the ones the quota and invoices use, and `exact` is
+// `true` for a period that starts within the last 90 days. With `by`, the counts come
+// from the request log, which includes refused requests.
+//
+// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/usage (the `UsageSeries` operationId).
+func (c *ClientWithResponses) UsageSeriesWithResponse(ctx context.Context, params *UsageSeriesParams, reqEditors ...RequestEditorFn) (*UsageSeriesResponse, error) {
+	rsp, err := c.UsageSeries(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageSeriesResponse(rsp)
+}
+
+// UsageListAlertsWithResponse List alerts
+//
+// Returns the organization's usage alerts. A usage alert emails the members of the
+// organization when usage since the quota last reset, which is `window_start` in
+// `https://api.internetdata.io/api/v1/entitlement`, reaches a percentage of the quota. Each
+// member can turn the emails off. New organizations have alerts at 70% and 100%.
+//
+// Requires the `usage.read` scope or the `alerts.manage` scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/usage/alerts (the `UsageListAlerts` operationId).
+func (c *ClientWithResponses) UsageListAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UsageListAlertsResponse, error) {
+	rsp, err := c.UsageListAlerts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageListAlertsResponse(rsp)
+}
+
+// UsageCreateAlertWithBodyWithResponse Create alert
+//
+// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+// the quota.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+func (c *ClientWithResponses) UsageCreateAlertWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UsageCreateAlertResponse, error) {
+	rsp, err := c.UsageCreateAlertWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageCreateAlertResponse(rsp)
+}
+
+// UsageCreateAlertWithResponse Create alert
+//
+// Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+// the quota.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/iam/usage/alerts (the `UsageCreateAlert` operationId).
+func (c *ClientWithResponses) UsageCreateAlertWithResponse(ctx context.Context, body UsageCreateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*UsageCreateAlertResponse, error) {
+	rsp, err := c.UsageCreateAlert(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageCreateAlertResponse(rsp)
+}
+
+// UsageDeleteAlertWithResponse Delete alert
+//
+// Deletes a usage alert. A deleted default alert is not created again.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/iam/usage/alerts/{id} (the `UsageDeleteAlert` operationId).
+func (c *ClientWithResponses) UsageDeleteAlertWithResponse(ctx context.Context, id UsageAlertIDParam, reqEditors ...RequestEditorFn) (*UsageDeleteAlertResponse, error) {
+	rsp, err := c.UsageDeleteAlert(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageDeleteAlertResponse(rsp)
+}
+
+// UsageUpdateAlertWithBodyWithResponse Update alert
+//
+// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+func (c *ClientWithResponses) UsageUpdateAlertWithBodyWithResponse(ctx context.Context, id UsageAlertIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UsageUpdateAlertResponse, error) {
+	rsp, err := c.UsageUpdateAlertWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageUpdateAlertResponse(rsp)
+}
+
+// UsageUpdateAlertWithResponse Update alert
+//
+// Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+//
+// Requires the `alerts.manage` scope. A member with permission to change organization
+// settings grants it to an API key as Manage usage alerts.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/iam/usage/alerts/{id} (the `UsageUpdateAlert` operationId).
+func (c *ClientWithResponses) UsageUpdateAlertWithResponse(ctx context.Context, id UsageAlertIDParam, body UsageUpdateAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*UsageUpdateAlertResponse, error) {
+	rsp, err := c.UsageUpdateAlert(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageUpdateAlertResponse(rsp)
+}
+
+// UsageTopWithResponse Top values
+//
+// Returns the most frequent values of one property of the organization's requests, or
+// of the addresses it looked up.
+//
+// | `by` | Counts |
+// |---|---|
+// | `status`, `key` | Requests, by response status or by API key |
+// | `client_ip`, `user_agent` | Requests, by source. The 50 most frequent values, with a null `total` |
+// | `dataset` | Address lookups, by the dataset the address is in. One address can count in several |
+// | `country`, `asn`, `company_type` | Address lookups, by a property of the address |
+// | `kind` | All lookups, by type: address, AS number or domain |
+//
+// Lookups are classified once a day, for the previous UTC day. `through` is the last
+// day included.
+//
+// Requires the `usage.read` scope. The console grants it to an API key as See usage.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/iam/usage/top (the `UsageTop` operationId).
+func (c *ClientWithResponses) UsageTopWithResponse(ctx context.Context, params *UsageTopParams, reqEditors ...RequestEditorFn) (*UsageTopResponse, error) {
+	rsp, err := c.UsageTop(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUsageTopResponse(rsp)
 }
 
 // DatabaseChecksumV2WithResponse Checksums
@@ -7618,6 +13403,86 @@ func ParseAccountCreateApikeyResponse(rsp *http.Response) (*AccountCreateApikeyR
 	return response, nil
 }
 
+// ParseAccountRevokeSelfResponse parses an HTTP response from a AccountRevokeSelfWithResponse call
+func ParseAccountRevokeSelfResponse(rsp *http.Response) (*AccountRevokeSelfResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AccountRevokeSelfResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountRc
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAccountRotateSelfResponse parses an HTTP response from a AccountRotateSelfWithResponse call
+func ParseAccountRotateSelfResponse(rsp *http.Response) (*AccountRotateSelfResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AccountRotateSelfResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountCreatedApikey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAccountRevealApikeyResponse parses an HTTP response from a AccountRevealApikeyWithResponse call
 func ParseAccountRevealApikeyResponse(rsp *http.Response) (*AccountRevealApikeyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -7759,6 +13624,889 @@ func ParseAccountRotateApikeyResponse(rsp *http.Response) (*AccountRotateApikeyR
 	return response, nil
 }
 
+// ParseBillingPlansResponse parses an HTTP response from a BillingPlansWithResponse call
+func ParseBillingPlansResponse(rsp *http.Response) (*BillingPlansResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BillingPlansResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BillingPlans
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest UsageInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryListDestinationsResponse parses an HTTP response from a DeliveryListDestinationsWithResponse call
+func ParseDeliveryListDestinationsResponse(rsp *http.Response) (*DeliveryListDestinationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryListDestinationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryDestinationList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryCreateDestinationResponse parses an HTTP response from a DeliveryCreateDestinationWithResponse call
+func ParseDeliveryCreateDestinationResponse(rsp *http.Response) (*DeliveryCreateDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryCreateDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DeliveryDestinationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DeliveryInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryDeleteDestinationResponse parses an HTTP response from a DeliveryDeleteDestinationWithResponse call
+func ParseDeliveryDeleteDestinationResponse(rsp *http.Response) (*DeliveryDeleteDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryDeleteDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountRc
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryGetDestinationResponse parses an HTTP response from a DeliveryGetDestinationWithResponse call
+func ParseDeliveryGetDestinationResponse(rsp *http.Response) (*DeliveryGetDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryGetDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryDestinationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryUpdateDestinationResponse parses an HTTP response from a DeliveryUpdateDestinationWithResponse call
+func ParseDeliveryUpdateDestinationResponse(rsp *http.Response) (*DeliveryUpdateDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryUpdateDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryDestinationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DeliveryInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryActivateDestinationResponse parses an HTTP response from a DeliveryActivateDestinationWithResponse call
+func ParseDeliveryActivateDestinationResponse(rsp *http.Response) (*DeliveryActivateDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryActivateDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryDestinationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryDeliverNowResponse parses an HTTP response from a DeliveryDeliverNowWithResponse call
+func ParseDeliveryDeliverNowResponse(rsp *http.Response) (*DeliveryDeliverNowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryDeliverNowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryNowResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DeliveryInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest DeliveryTooSoon
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryDestinationHistoryResponse parses an HTTP response from a DeliveryDestinationHistoryWithResponse call
+func ParseDeliveryDestinationHistoryResponse(rsp *http.Response) (*DeliveryDestinationHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryDestinationHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryHistory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryPauseDestinationResponse parses an HTTP response from a DeliveryPauseDestinationWithResponse call
+func ParseDeliveryPauseDestinationResponse(rsp *http.Response) (*DeliveryPauseDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryPauseDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryDestinationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryResumeDestinationResponse parses an HTTP response from a DeliveryResumeDestinationWithResponse call
+func ParseDeliveryResumeDestinationResponse(rsp *http.Response) (*DeliveryResumeDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryResumeDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryDestinationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryRevealSecretResponse parses an HTTP response from a DeliveryRevealSecretWithResponse call
+func ParseDeliveryRevealSecretResponse(rsp *http.Response) (*DeliveryRevealSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryRevealSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliverySecret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryRotateSecretResponse parses an HTTP response from a DeliveryRotateSecretWithResponse call
+func ParseDeliveryRotateSecretResponse(rsp *http.Response) (*DeliveryRotateSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryRotateSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryRotatedSecret
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryTestDestinationResponse parses an HTTP response from a DeliveryTestDestinationWithResponse call
+func ParseDeliveryTestDestinationResponse(rsp *http.Response) (*DeliveryTestDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryTestDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryTestResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest DeliveryTooSoon
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryWebhookAttemptsResponse parses an HTTP response from a DeliveryWebhookAttemptsWithResponse call
+func ParseDeliveryWebhookAttemptsResponse(rsp *http.Response) (*DeliveryWebhookAttemptsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryWebhookAttemptsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryWebhookAttempts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest DeliveryInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryResendWebhookResponse parses an HTTP response from a DeliveryResendWebhookWithResponse call
+func ParseDeliveryResendWebhookResponse(rsp *http.Response) (*DeliveryResendWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryResendWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountRc
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest DeliveryNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest DeliveryConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeliveryHistoryResponse parses an HTTP response from a DeliveryHistoryWithResponse call
+func ParseDeliveryHistoryResponse(rsp *http.Response) (*DeliveryHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeliveryHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeliveryHistory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAccountIdentityResponse parses an HTTP response from a AccountIdentityWithResponse call
 func ParseAccountIdentityResponse(rsp *http.Response) (*AccountIdentityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -7873,6 +14621,316 @@ func ParseAccountOrgMembersResponse(rsp *http.Response) (*AccountOrgMembersRespo
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUsageSeriesResponse parses an HTTP response from a UsageSeriesWithResponse call
+func ParseUsageSeriesResponse(rsp *http.Response) (*UsageSeriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UsageSeriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Usage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest UsageInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest UsageTooSoon
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUsageListAlertsResponse parses an HTTP response from a UsageListAlertsWithResponse call
+func ParseUsageListAlertsResponse(rsp *http.Response) (*UsageListAlertsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UsageListAlertsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UsageAlertList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUsageCreateAlertResponse parses an HTTP response from a UsageCreateAlertWithResponse call
+func ParseUsageCreateAlertResponse(rsp *http.Response) (*UsageCreateAlertResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UsageCreateAlertResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest UsageAlertResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest UsageInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest UsageAlertConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUsageDeleteAlertResponse parses an HTTP response from a UsageDeleteAlertWithResponse call
+func ParseUsageDeleteAlertResponse(rsp *http.Response) (*UsageDeleteAlertResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UsageDeleteAlertResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountRc
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest UsageAlertNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUsageUpdateAlertResponse parses an HTTP response from a UsageUpdateAlertWithResponse call
+func ParseUsageUpdateAlertResponse(rsp *http.Response) (*UsageUpdateAlertResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UsageUpdateAlertResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UsageAlertResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest UsageInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest UsageAlertNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest UsageAlertConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUsageTopResponse parses an HTTP response from a UsageTopWithResponse call
+func ParseUsageTopResponse(rsp *http.Response) (*UsageTopResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UsageTopResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UsageRanking
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest UsageInvalid
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AccountUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccountForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest UsageTooSoon
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 
