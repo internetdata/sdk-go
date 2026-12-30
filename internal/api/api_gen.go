@@ -236,8 +236,14 @@ type AbuseContact struct {
 
 // AccountCreateApikeyRequest defines model for AccountCreateApikeyRequest.
 type AccountCreateApikeyRequest struct {
-	// AllowedScopes What the new key may do. Omit for a key that carries no named scope, which is the safe default.
+	// AllowedCidrs The IP addresses and CIDR ranges the key accepts requests from. Defaults to any address, or to the list of the calling key.
+	AllowedCidrs *[]string `json:"allowed_cidrs,omitempty"`
+
+	// AllowedScopes What the new key may do: `ip.lookup` for lookups, `db.download` for database downloads. Required when an API key makes the request. For an access token, omit it for a key that carries no named scope, which is the safe default.
 	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
+
+	// Expires When the key expires, in RFC 3339 format with an offset, such as `2027-04-01T00:00:00Z`. Defaults to never, or to the expiry of the calling key.
+	Expires *time.Time `json:"expires,omitempty"`
 
 	// Name A label you will recognize later. Shown wherever the key is listed.
 	Name string `json:"name"`
@@ -245,9 +251,12 @@ type AccountCreateApikeyRequest struct {
 
 // AccountCreatedApikey defines model for AccountCreatedApikey.
 type AccountCreatedApikey struct {
-	AllowedCidrs  *[]string          `json:"allowed_cidrs,omitempty"`
-	AllowedScopes *[]string          `json:"allowed_scopes,omitempty"`
-	ID            openapi_types.UUID `json:"id"`
+	AllowedCidrs  *[]string `json:"allowed_cidrs,omitempty"`
+	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
+
+	// Expires When a new key expires, or null if it does not. Omitted after a rotation.
+	Expires *time.Time         `json:"expires,omitempty"`
+	ID      openapi_types.UUID `json:"id"`
 
 	// Key The secret. Returned once, here, and never again.
 	Key       string  `json:"key"`
@@ -317,6 +326,18 @@ type AccountOrgWrap struct {
 type AccountRc struct {
 	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
 	Rc string `json:"rc"`
+}
+
+// AccountRefusal A refused request.
+type AccountRefusal struct {
+	// Errors The invalid or excessive fields, each with a code.
+	Errors *[]string `json:"errors,omitempty"`
+
+	// Rc The reason the request was refused.
+	Rc string `json:"rc"`
+
+	// RetryAfter When to repeat the request. Present for `TOO_SOON`.
+	RetryAfter *time.Time `json:"retry_after,omitempty"`
 }
 
 // AccountRevealedApikey defines model for AccountRevealedApikey.
@@ -1309,8 +1330,7 @@ type Identity struct {
 // service provider registers or announces, listed at least once in the last 90 days.
 type IspproxyDetail struct {
 	// Confidence How sure we are that the address is an ISP proxy: `high` where we're sure, `medium`
-	// where it likely is, and `low` where it may be, on evidence too weak to block it on
-	// alone.
+	// where it likely is, and `low` where we're less sure than that.
 	Confidence *string `json:"confidence,omitempty"`
 
 	// FirstSeen The first day the address was listed as an ISP proxy, kept while it stays listed.
@@ -1964,11 +1984,20 @@ type DBFormat = DatabaseFormat
 // DBID Example: vpn_ip_v1
 type DBID = string
 
+// AccountCreateInvalid A refused request.
+type AccountCreateInvalid = AccountRefusal
+
+// AccountExceedsKey A refused request.
+type AccountExceedsKey = AccountRefusal
+
 // AccountForbidden defines model for AccountForbidden.
 type AccountForbidden = AccountRc
 
-// AccountInvalid defines model for AccountInvalid.
-type AccountInvalid = AccountRc
+// AccountKeyBusy A refused request.
+type AccountKeyBusy = AccountRefusal
+
+// AccountKeyLimit A refused request.
+type AccountKeyLimit = AccountRefusal
 
 // AccountNotFound defines model for AccountNotFound.
 type AccountNotFound = AccountRc
@@ -2291,7 +2320,21 @@ type ClientInterface interface {
 	// Creates an API key and returns its secret, which no list ever shows:
 	// keep it, or reveal it again later.
 	//
-	// Needs the `apikeys.manage` scope.
+	// Needs the `apikeys.manage` scope, or an API key with the
+	// `apikeys.create` scope, which the console grants as Make narrower
+	// keys. A key created by another key is limited to it:
+	//
+	// - Its scopes are scopes of the calling key. `apikeys.create`,
+	//   `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+	//   on.
+	// - Its allowed addresses are within those of the calling key.
+	// - It expires no later than the calling key.
+	//
+	// Members who manage API keys receive an email for each key created this
+	// way. Revoking the calling key does not revoke the keys it created.
+	//
+	// A new key is accepted within about 30 seconds. Until then it is
+	// answered with `401`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2303,7 +2346,21 @@ type ClientInterface interface {
 	// Creates an API key and returns its secret, which no list ever shows:
 	// keep it, or reveal it again later.
 	//
-	// Needs the `apikeys.manage` scope.
+	// Needs the `apikeys.manage` scope, or an API key with the
+	// `apikeys.create` scope, which the console grants as Make narrower
+	// keys. A key created by another key is limited to it:
+	//
+	// - Its scopes are scopes of the calling key. `apikeys.create`,
+	//   `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+	//   on.
+	// - Its allowed addresses are within those of the calling key.
+	// - It expires no later than the calling key.
+	//
+	// Members who manage API keys receive an email for each key created this
+	// way. Revoking the calling key does not revoke the keys it created.
+	//
+	// A new key is accepted within about 30 seconds. Until then it is
+	// answered with `401`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2763,7 +2820,21 @@ func (c *Client) AccountListApikeys(ctx context.Context, reqEditors ...RequestEd
 // Creates an API key and returns its secret, which no list ever shows:
 // keep it, or reveal it again later.
 //
-// Needs the `apikeys.manage` scope.
+// Needs the `apikeys.manage` scope, or an API key with the
+// `apikeys.create` scope, which the console grants as Make narrower
+// keys. A key created by another key is limited to it:
+//
+//   - Its scopes are scopes of the calling key. `apikeys.create`,
+//     `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+//     on.
+//   - Its allowed addresses are within those of the calling key.
+//   - It expires no later than the calling key.
+//
+// Members who manage API keys receive an email for each key created this
+// way. Revoking the calling key does not revoke the keys it created.
+//
+// A new key is accepted within about 30 seconds. Until then it is
+// answered with `401`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2785,7 +2856,21 @@ func (c *Client) AccountCreateApikeyWithBody(ctx context.Context, contentType st
 // Creates an API key and returns its secret, which no list ever shows:
 // keep it, or reveal it again later.
 //
-// Needs the `apikeys.manage` scope.
+// Needs the `apikeys.manage` scope, or an API key with the
+// `apikeys.create` scope, which the console grants as Make narrower
+// keys. A key created by another key is limited to it:
+//
+//   - Its scopes are scopes of the calling key. `apikeys.create`,
+//     `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+//     on.
+//   - Its allowed addresses are within those of the calling key.
+//   - It expires no later than the calling key.
+//
+// Members who manage API keys receive an email for each key created this
+// way. Revoking the calling key does not revoke the keys it created.
+//
+// A new key is accepted within about 30 seconds. Until then it is
+// answered with `401`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4598,7 +4683,21 @@ type ClientWithResponsesInterface interface {
 	// Creates an API key and returns its secret, which no list ever shows:
 	// keep it, or reveal it again later.
 	//
-	// Needs the `apikeys.manage` scope.
+	// Needs the `apikeys.manage` scope, or an API key with the
+	// `apikeys.create` scope, which the console grants as Make narrower
+	// keys. A key created by another key is limited to it:
+	//
+	// - Its scopes are scopes of the calling key. `apikeys.create`,
+	//   `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+	//   on.
+	// - Its allowed addresses are within those of the calling key.
+	// - It expires no later than the calling key.
+	//
+	// Members who manage API keys receive an email for each key created this
+	// way. Revoking the calling key does not revoke the keys it created.
+	//
+	// A new key is accepted within about 30 seconds. Until then it is
+	// answered with `401`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4610,7 +4709,21 @@ type ClientWithResponsesInterface interface {
 	// Creates an API key and returns its secret, which no list ever shows:
 	// keep it, or reveal it again later.
 	//
-	// Needs the `apikeys.manage` scope.
+	// Needs the `apikeys.manage` scope, or an API key with the
+	// `apikeys.create` scope, which the console grants as Make narrower
+	// keys. A key created by another key is limited to it:
+	//
+	// - Its scopes are scopes of the calling key. `apikeys.create`,
+	//   `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+	//   on.
+	// - Its allowed addresses are within those of the calling key.
+	// - It expires no later than the calling key.
+	//
+	// Members who manage API keys receive an email for each key created this
+	// way. Revoking the calling key does not revoke the keys it created.
+	//
+	// A new key is accepted within about 30 seconds. Until then it is
+	// answered with `401`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5193,11 +5306,15 @@ type AccountCreateApikeyResponse struct {
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AccountCreatedApikey
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *AccountInvalid
+	JSON400 *AccountCreateInvalid
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *AccountUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *AccountForbidden
+	JSON403 *AccountExceedsKey
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *AccountKeyLimit
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *AccountKeyBusy
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -5206,7 +5323,7 @@ func (r AccountCreateApikeyResponse) GetJSON200() *AccountCreatedApikey {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r AccountCreateApikeyResponse) GetJSON400() *AccountInvalid {
+func (r AccountCreateApikeyResponse) GetJSON400() *AccountCreateInvalid {
 	return r.JSON400
 }
 
@@ -5216,8 +5333,18 @@ func (r AccountCreateApikeyResponse) GetJSON401() *AccountUnauthorized {
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r AccountCreateApikeyResponse) GetJSON403() *AccountForbidden {
+func (r AccountCreateApikeyResponse) GetJSON403() *AccountExceedsKey {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AccountCreateApikeyResponse) GetJSON409() *AccountKeyLimit {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AccountCreateApikeyResponse) GetJSON429() *AccountKeyBusy {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -6691,7 +6818,21 @@ func (c *ClientWithResponses) AccountListApikeysWithResponse(ctx context.Context
 // Creates an API key and returns its secret, which no list ever shows:
 // keep it, or reveal it again later.
 //
-// Needs the `apikeys.manage` scope.
+// Needs the `apikeys.manage` scope, or an API key with the
+// `apikeys.create` scope, which the console grants as Make narrower
+// keys. A key created by another key is limited to it:
+//
+//   - Its scopes are scopes of the calling key. `apikeys.create`,
+//     `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+//     on.
+//   - Its allowed addresses are within those of the calling key.
+//   - It expires no later than the calling key.
+//
+// Members who manage API keys receive an email for each key created this
+// way. Revoking the calling key does not revoke the keys it created.
+//
+// A new key is accepted within about 30 seconds. Until then it is
+// answered with `401`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6709,7 +6850,21 @@ func (c *ClientWithResponses) AccountCreateApikeyWithBodyWithResponse(ctx contex
 // Creates an API key and returns its secret, which no list ever shows:
 // keep it, or reveal it again later.
 //
-// Needs the `apikeys.manage` scope.
+// Needs the `apikeys.manage` scope, or an API key with the
+// `apikeys.create` scope, which the console grants as Make narrower
+// keys. A key created by another key is limited to it:
+//
+//   - Its scopes are scopes of the calling key. `apikeys.create`,
+//     `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+//     on.
+//   - Its allowed addresses are within those of the calling key.
+//   - It expires no later than the calling key.
+//
+// Members who manage API keys receive an email for each key created this
+// way. Revoking the calling key does not revoke the keys it created.
+//
+// A new key is accepted within about 30 seconds. Until then it is
+// answered with `401`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7424,7 +7579,7 @@ func ParseAccountCreateApikeyResponse(rsp *http.Response) (*AccountCreateApikeyR
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest AccountInvalid
+		var dest AccountCreateInvalid
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -7438,11 +7593,25 @@ func ParseAccountCreateApikeyResponse(rsp *http.Response) (*AccountCreateApikeyR
 		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest AccountForbidden
+		var dest AccountExceedsKey
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest AccountKeyLimit
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest AccountKeyBusy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 
